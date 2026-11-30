@@ -69,7 +69,7 @@
                 <div class="cmq-row-actions">
                   {% if is_nurse %}
                     {% url "pharmacy:medicine_restock" m.pk as restock_url %}
-                    {% if restock_url %}<a class="btn btn-success btn-sm" href="{{ restock_url }}"><i class="bi bi-box-seam"></i> Restock</a>{% endif %}
+                    {% if restock_url %}<a class="btn btn-outline-success btn-sm" href="{{ restock_url }}"><i class="bi bi-box-seam"></i> Restock</a>{% endif %}
                     {% url "pharmacy:medicine_edit" m.pk as edit_url %}
                     {% if edit_url %}<a class="btn btn-secondary btn-sm" href="{{ edit_url }}"><i class="bi bi-pencil"></i> Edit</a>{% endif %}
                   {% endif %}

@@ -5,6 +5,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from clinicmq.lan import lan_ip
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Values come from .env (not in Git). See .env.example for the names.
@@ -15,6 +17,10 @@ load_dotenv(BASE_DIR / ".env", override=True)
 SECRET_KEY = os.environ.get("SECRET_KEY", "django-insecure-dev-only-change-me")
 DEBUG = os.environ.get("DEBUG", "True") == "True"
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",") if h.strip()]
+# While developing, also accept this computer's current Wi-Fi address, so phones on the
+# same Wi-Fi can open the QR links without editing .env each time the IP changes.
+if DEBUG and (_ip := lan_ip()) and _ip not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(_ip)
 
 
 # Application definition

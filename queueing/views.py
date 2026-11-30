@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.decorators import role_required
+from clinicmq.lan import phone_url
 
 from . import services as q
 from .models import ClinicSetting, QueueTicket
@@ -262,7 +263,7 @@ def walk_in(request):
 def walkin_ticket(request, ticket_id):
     """Issued number with a printable 80 mm ticket (number, people ahead, wait, QR). No name or IC."""
     ticket = get_object_or_404(QueueTicket, pk=ticket_id)
-    status_url = request.build_absolute_uri(reverse("queueing:ticket_status", args=[ticket.public_token]))
+    status_url = phone_url(request, reverse("queueing:ticket_status", args=[ticket.public_token]))
     return render(request, "queueing/walkin_ticket.html", {
         "ticket": ticket,
         "s": q.live_status(ticket),
@@ -340,9 +341,7 @@ def _tv_context(request):
     return {
         "o": o,
         "line": list(q.waiting_line(o["date"], o["session"]).values_list("queue_no", flat=True)[:6]),
-        "checkin_url": request.build_absolute_uri(
-            reverse("queueing:qr_check_in", args=[q.checkin_code(o["date"])])
-        ),
+        "checkin_url": phone_url(request, reverse("queueing:qr_check_in", args=[q.checkin_code(o["date"])])),
     }
 
 

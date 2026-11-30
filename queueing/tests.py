@@ -478,6 +478,22 @@ class TvBoardTests(ScreenTestCase):
         self.assertIn("<svg", html)                 # check-in QR
         self.assertNotIn("cmq-navbar", html)        # full screen, no navbar
 
+    def test_qr_uses_wifi_address_when_opened_on_localhost(self):
+        self.login(self.nurse)
+        with mock.patch("clinicmq.lan.lan_ip", return_value="192.168.1.50"):
+            local = self.client.get(reverse("queueing:tv"), HTTP_HOST="localhost:8000")
+            by_ip = self.client.get(reverse("queueing:tv"), HTTP_HOST="127.0.0.1:8000")
+            other = self.client.get(reverse("queueing:tv"), HTTP_HOST="testserver")
+        self.assertTrue(local.context["checkin_url"].startswith("http://192.168.1.50:8000/"))
+        self.assertTrue(by_ip.context["checkin_url"].startswith("http://192.168.1.50:8000/"))
+        self.assertTrue(other.context["checkin_url"].startswith("http://testserver/"))  # already reachable
+
+    def test_qr_keeps_localhost_when_offline(self):
+        self.login(self.nurse)
+        with mock.patch("clinicmq.lan.lan_ip", return_value=None):
+            page = self.client.get(reverse("queueing:tv"), HTTP_HOST="localhost:8000")
+        self.assertTrue(page.context["checkin_url"].startswith("http://localhost:8000/"))
+
     def test_tv_needs_staff_login(self):
         self.assertEqual(self.client.get(reverse("queueing:tv")).status_code, 302)   # to login
         self.patient(1)

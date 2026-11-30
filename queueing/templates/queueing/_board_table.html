@@ -41,7 +41,7 @@
                   {% if t.status == "WAITING" or t.status == "SKIPPED" or t.status == "MISSED" and not t.rejoined %}
                     <form method="post" action="{% url 'queueing:board_check_in' t.pk %}">
                       {% csrf_token %}<input type="hidden" name="status" value="{{ status_key }}">
-                      <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-check2"></i> Check in</button>
+                      <button type="submit" class="btn btn-outline-success btn-sm"><i class="bi bi-check2"></i> Check in</button>
                     </form>
                   {% endif %}
                   {% if t.status in cancellable %}
@@ -50,7 +50,7 @@
                           data-confirm-text="{{ t.patient.full_name|title }} will lose their place in the queue."
                           data-confirm-button="Cancel number">
                       {% csrf_token %}<input type="hidden" name="status" value="{{ status_key }}">
-                      <button type="submit" class="btn btn-sm btn-quiet-danger">Cancel</button>
+                      <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-lg"></i> Cancel</button>
                     </form>
                   {% endif %}
                 </div>

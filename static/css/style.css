@@ -16,7 +16,8 @@
   --cmq-yellow-wash: #fdf6dd;
 
   --cmq-radius: 8px;
-  --cmq-font: "Times New Roman", Times, Georgia, serif;
+  --cmq-font: "Inter", "Segoe UI", Arial, sans-serif;
+  --cmq-font-heading: "Plus Jakarta Sans", "Inter", "Segoe UI", Arial, sans-serif;
 
   /* Bootstrap overrides */
   --bs-body-font-family: var(--cmq-font);

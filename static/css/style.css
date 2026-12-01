@@ -43,8 +43,13 @@ body {
   font-size: 17px;
   color: var(--cmq-ink);
   background: var(--cmq-paper);
-  font-variant-numeric: tabular-nums;
 }
+
+/* Equal-width digits only where numbers line up in a column or tick over.
+   Not on the whole page: in Inter it also widens hyphens ("Walk - in"). */
+.text-end, .cmq-money-row, .cmq-stat-value, .cmq-stat-card-value, .cmq-pay-due,
+.cmq-bill-card-total, .cmq-tv-clock, .cmq-tv-number, .cmq-tv-next li, .cmq-next-no,
+.cmq-ticket-stat strong, .cmq-sticky-bar strong { font-variant-numeric: tabular-nums; }
 
 main { flex: 1 0 auto; }
 
@@ -52,6 +57,8 @@ a { color: var(--cmq-ink); text-underline-offset: 3px; }
 a:hover { color: var(--cmq-ink-soft); }
 
 /* ---------- Type ---------- */
+h1, h2, h3, h4, h5, h6,
+.cmq-title, .cmq-section-title, .cmq-auth-title, .cmq-timeline-title { font-family: var(--cmq-font-heading); }
 .cmq-title { font-size: 40px; font-weight: 400; line-height: 1.15; margin: 0 0 8px; }
 .cmq-section-title { font-size: 20px; font-weight: 700; margin: 0 0 16px; }
 .cmq-eyebrow { font-size: 15px; color: var(--cmq-muted); margin: 0 0 8px; }
@@ -94,6 +101,26 @@ a:hover { color: var(--cmq-ink-soft); }
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.cmq-navbar .dropdown-toggle { white-space: nowrap; }
+@media (min-width: 992px) {
+  .cmq-navbar .navbar-nav.gap-lg-3,
+  .cmq-navbar .navbar-nav.gap-xl-3 { gap: 0 14px !important; }
+}
+/* Patients, 992px to 1199px: drop the [Patient] tag so the name button fits */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .cmq-navbar-patient .cmq-user-role { display: none; }
+}
+@media (min-width: 1200px) {
+  .cmq-navbar:not(.cmq-navbar-patient) .navbar-nav { padding: 0 20px; }  /* space beside the logo and name */
+}
+/* Staff menus are long: from 1200px to 1399px show the links without icons
+   and the name without the [Role] tag, so the bar stays on one line. */
+@media (min-width: 1200px) and (max-width: 1399.98px) {
+  .cmq-navbar:not(.cmq-navbar-patient) .navbar-nav .nav-link .bi,
+  .cmq-navbar:not(.cmq-navbar-patient) .cmq-user-role { display: none; }
 }
 .cmq-navbar .nav-link:hover,
 .cmq-navbar .nav-link:focus { color: var(--cmq-ink); }
@@ -680,8 +707,8 @@ body.cmq-tv { height: 100vh; overflow: hidden; }
 .cmq-roster th:first-child, .cmq-roster td:first-child { border-left: 0; }
 .cmq-roster thead th { text-align: center; color: var(--cmq-ink); }
 .cmq-roster-date { color: var(--cmq-muted); font-size: 14px; }
-.cmq-roster .cmq-roster-session { width: 130px; font-weight: 700; text-align: left; }
-.cmq-roster .cmq-roster-session .cmq-muted { font-weight: 400; font-size: 13px; }
+.cmq-roster .cmq-roster-session { width: 160px; font-weight: 700; text-align: left; }
+.cmq-roster .cmq-roster-session .cmq-muted { font-weight: 400; font-size: 13px; white-space: nowrap; }
 .cmq-roster .is-today { background: var(--cmq-wash); }
 .cmq-roster thead th.is-today { box-shadow: inset 0 3px 0 var(--cmq-ink); }
 .cmq-roster td.is-past { opacity: 0.6; }
@@ -828,7 +855,7 @@ a.cmq-tag-mc:hover { border-color: var(--cmq-ink); color: var(--cmq-ink); }
 @media (min-width: 992px) {
   /* Desktop: the drawer turns back into the normal bar */
   .cmq-drawer .offcanvas-body { flex-direction: row; align-items: center; flex-grow: 1; padding: 0; }
-  .cmq-drawer .nav-link { font-size: inherit; color: var(--cmq-muted); padding: var(--bs-nav-link-padding-y) 0; gap: 6px; }
+  .cmq-drawer .nav-link { font-size: 15px; color: var(--cmq-muted); padding: var(--bs-nav-link-padding-y) 0; gap: 6px; }
   .cmq-drawer .nav-link .bi { width: auto; color: inherit; }
   .cmq-drawer .nav-link.active { font-weight: 400; color: var(--cmq-ink); text-decoration: underline; }
 }

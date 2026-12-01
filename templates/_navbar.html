@@ -1,5 +1,5 @@
 {% with url_name=request.resolver_match.url_name %}
-<nav class="navbar navbar-expand-lg cmq-navbar{% if user.is_authenticated and user.role == 'PATIENT' %} cmq-navbar-patient{% endif %}">
+<nav class="navbar {% if user.is_authenticated and user.role != 'PATIENT' %}navbar-expand-xl{% else %}navbar-expand-lg{% endif %} cmq-navbar{% if user.is_authenticated and user.role == 'PATIENT' %} cmq-navbar-patient{% endif %}">
   <div class="container-xl">
     <a class="cmq-wordmark" href="{% url 'home' %}">ClinicMQ</a>
 
@@ -62,14 +62,14 @@
       </div>
 
     {% elif user.is_authenticated %}
-      <button class="navbar-toggler d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#cmqNav"
+      <button class="navbar-toggler d-xl-none" type="button" data-bs-toggle="collapse" data-bs-target="#cmqNav"
               aria-controls="cmqNav" aria-expanded="false" aria-label="Toggle navigation">
         <i class="bi bi-list"></i>
       </button>
 
       <div class="collapse navbar-collapse" id="cmqNav">
         {# Role menus from UI.md §4. Links to pages not built yet show as "Coming soon". #}
-        <ul class="navbar-nav mx-auto gap-lg-3">
+        <ul class="navbar-nav mx-auto gap-xl-3">
           {% if user.role == "NURSE" %}
             {% include "_nav_link.html" with name="dashboard" icon="grid" label="Dashboard" %}
             {% include "_nav_link.html" with name="queueing:board" icon="list-ol" label="Queue board" %}

@@ -85,8 +85,8 @@
         </div>
         {% for m in alerts %}
           <div class="cmq-list-row">
-            <span class="flex-fill">{{ m.name }}<div class="cmq-muted" style="font-size:14px">{{ m.quantity }} {{ m.unit }} · exp {{ m.expiry_date|date:"j M Y" }}</div></span>
-            <span class="cmq-badge cmq-badge-{{ m.alert_style }}"><span class="cmq-badge-dot"></span>{{ m.alert }}</span>
+            <span class="flex-fill">{{ m.name }}<div class="cmq-muted" style="font-size:14px">{{ m.available_quantity }} {{ m.unit }} available{% if m.expired_quantity %} · {{ m.expired_quantity }} expired{% endif %}{% if m.expiry_date %} · earliest expiry {{ m.expiry_date|date:"j M Y" }}{% endif %}</div></span>
+            <div class="d-flex flex-wrap gap-1">{% for label, style in m.badges %}{% include "_status_badge.html" with label=label style=style %}{% endfor %}</div>
           </div>
         {% empty %}
           <p class="cmq-muted mb-0"><i class="bi bi-check-circle"></i> All medicines are stocked.</p>

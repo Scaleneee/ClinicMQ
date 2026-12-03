@@ -160,8 +160,11 @@ class ListAndDetailScreenTests(PatientTestCase):
         ticket = self.add_ticket(p, "COMPLETED")
         c = Consultation.objects.create(ticket=ticket, doctor=doc, symptoms="Fever", diagnosis="Viral fever",
                                         consult_fee=Decimal("30"))
-        med = Medicine.objects.create(name="Paracetamol 500mg", category="Analgesic", unit="tablet",
-                                      unit_price=Decimal("0.50"), quantity=100, expiry_date=dt.date(2027, 1, 1))
+        med = Medicine.objects.create(
+            name="Paracetamol 500mg", category="Analgesic", unit="tablet",
+            unit_price=Decimal("0.50"),
+        )
+        med.batches.create(quantity=100, expiry_date=dt.date(2027, 1, 1))
         PrescriptionItem.objects.create(consultation=c, medicine=med, dosage="2 tabs 3x a day", quantity=20)
         MedicalCertificate.objects.create(mc_no="MC-1", consultation=c, start_date=dt.date(2026, 11, 4),
                                           days=2, reason="Fever")

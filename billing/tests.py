@@ -37,10 +37,16 @@ class BillingTestCase(TestCase):
         self.doc = self.staff("Aisyah Rahman", "DOCTOR")
         self.admin = self.staff("Kumar", "ADMIN")
         Shift.objects.create(staff=self.doc, shift_date=TODAY, session="MORNING")
-        self.para = Medicine.objects.create(name="Paracetamol 500mg", category="Analgesic", unit="tablets",
-                                            unit_price=Decimal("0.50"), quantity=100, expiry_date=NEXT_YEAR)
-        self.syrup = Medicine.objects.create(name="Cough syrup 100ml", category="Cough", unit="bottles",
-                                             unit_price=Decimal("8.00"), quantity=10, expiry_date=NEXT_YEAR)
+        self.para = Medicine.objects.create(
+            name="Paracetamol 500mg", category="Analgesic", unit="tablets",
+            unit_price=Decimal("0.50"),
+        )
+        self.para.batches.create(quantity=100, expiry_date=NEXT_YEAR)
+        self.syrup = Medicine.objects.create(
+            name="Cough syrup 100ml", category="Cough", unit="bottles",
+            unit_price=Decimal("8.00"),
+        )
+        self.syrup.batches.create(quantity=10, expiry_date=NEXT_YEAR)
 
     def staff(self, name, role):
         email = f"{name.split()[0].lower()}@clinic.my"

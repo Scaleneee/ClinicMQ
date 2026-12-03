@@ -485,22 +485,40 @@ class DoctorDashboardTests(DashboardTestCase):
         self.assertEqual(page.context["stats"]["seen"], 0)
 
 
-class PatientDrawerTests(TestCase):
-    def test_patient_menu_is_a_drawer_with_logout(self):
-        user = User.objects.create_user(username="siti@x.my", email="siti@x.my", password="x", role="PATIENT")
-        self.client.force_login(user)
-        page = self.client.get(reverse("patients:my_visits"))
-        self.assertContains(page, 'data-bs-toggle="offcanvas" data-bs-target="#cmqDrawer"')
-        self.assertContains(page, 'class="offcanvas offcanvas-start cmq-drawer"')
-        self.assertContains(page, "My bills")
-        self.assertContains(page, "Log out")
+class SidebarMenuTests(TestCase):
+    """Every logged-in role gets the same menu: a left sidebar on desktop, a drawer on phones."""
 
-    def test_staff_keep_the_normal_menu(self):
-        user = User.objects.create_user(username="kumar@x.my", email="kumar@x.my", password="x", role="ADMIN")
+    MENU = 'class="offcanvas-lg offcanvas-start cmq-sidebar"'
+    OPEN = 'data-bs-toggle="offcanvas" data-bs-target="#cmqDrawer"'
+
+    def login(self, role):
+        user = User.objects.create_user(username=f"{role.lower()}@x.my", email=f"{role.lower()}@x.my",
+                                        password="x", role=role)
         self.client.force_login(user)
+        return user
+
+    def test_patient_menu(self):
+        self.login("PATIENT")
+        page = self.client.get(reverse("patients:my_visits"))
+        for text in (self.MENU, self.OPEN, "My bills", "Log out", "cmq-topbar-profile"):
+            self.assertContains(page, text)
+
+    def test_staff_get_the_same_menu(self):
+        self.login("ADMIN")
         page = self.client.get(reverse("dashboard"))
+        for text in (self.MENU, self.OPEN, "Sales summary", "Log out", ">Admin<"):
+            self.assertContains(page, text)
+        self.assertNotContains(page, "cmq-topbar-profile")      # Profile icon is for patients only
+        self.assertNotContains(page, "dropdown-toggle")         # the old name drop-down is gone
+
+    def test_nurse_menu_has_consultations(self):
+        self.login("NURSE")
+        page = self.client.get(reverse("dashboard"))
+        self.assertContains(page, f'href="{reverse("consultation:list")}"')
+
+    def test_logged_out_has_no_menu(self):
+        page = self.client.get(reverse("home"))
         self.assertNotContains(page, "cmqDrawer")
-        self.assertContains(page, 'data-bs-target="#cmqNav"')
 
 
 class StaffFieldsMigrationTests(TransactionTestCase):

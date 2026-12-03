@@ -1,119 +1,85 @@
-{% with url_name=request.resolver_match.url_name %}
-<nav class="navbar {% if user.is_authenticated and user.role != 'PATIENT' %}navbar-expand-xl{% else %}navbar-expand-lg{% endif %} cmq-navbar{% if user.is_authenticated and user.role == 'PATIENT' %} cmq-navbar-patient{% endif %}">
-  <div class="container-xl">
+{% comment %}
+  Navigation.
+  Logged in: one menu for every role. From 992px it is a fixed sidebar on the left;
+  on phones the same menu is a drawer that slides in from the left (☰ in the top bar).
+  Logged out: a plain top bar with the wordmark.
+{% endcomment %}
+{% if user.is_authenticated %}
+  {# Phones: top bar with the menu button, the wordmark and (patients) a Profile icon #}
+  <nav class="cmq-navbar cmq-topbar d-lg-none">
+    <button class="cmq-menu-btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#cmqDrawer"
+            aria-controls="cmqDrawer" aria-label="Open menu">
+      <i class="bi bi-list"></i>
+    </button>
     <a class="cmq-wordmark" href="{% url 'home' %}">ClinicMQ</a>
-
-    {% if user.is_authenticated and user.role == "PATIENT" %}
-      {# Patients: on phones the menu is a drawer that slides in from the left over the page. #}
-      {# On desktop (lg and up) the same links show in the bar as usual. #}
-      <button class="navbar-toggler d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#cmqDrawer"
-              aria-controls="cmqDrawer" aria-label="Open menu">
-        <i class="bi bi-list"></i>
-      </button>
-
-      {# Phones: Profile as an icon at the right of the top bar #}
+    {% if user.role == "PATIENT" %}
       {% url "patients:my_profile" as profile_url %}
-      <a class="cmq-topbar-profile d-lg-none {% if request.path == profile_url %}active{% endif %}" href="{{ profile_url }}"
+      <a class="cmq-topbar-profile {% if request.path == profile_url %}active{% endif %}" href="{{ profile_url }}"
          aria-label="Profile" {% if request.path == profile_url %}aria-current="page"{% endif %}>
         <i class="bi bi-person"></i>
       </a>
-
-      <div class="offcanvas offcanvas-start cmq-drawer" tabindex="-1" id="cmqDrawer" aria-labelledby="cmqDrawerTitle">
-        <div class="offcanvas-header">
-          <h2 class="cmq-drawer-title" id="cmqDrawerTitle"><span class="cmq-wordmark">ClinicMQ</span></h2>
-        </div>
-        <div class="offcanvas-body">
-          <ul class="navbar-nav mx-lg-auto gap-lg-3">
-            {% include "_nav_link.html" with name="dashboard" icon="house" label="Home" %}
-            {% include "_nav_link.html" with name="queueing:get_number" icon="plus-lg" label="Get number" %}
-            {% include "_nav_link.html" with name="queueing:my_queue" icon="ticket-perforated" label="My queue" %}
-            {% include "_nav_link.html" with name="patients:my_visits" icon="clock-history" label="My visits" %}
-            {% include "_nav_link.html" with name="billing:my_bills" icon="receipt" label="My bills" %}
-            {# Phones show Profile as an icon in the top bar instead #}
-            {% include "_nav_link.html" with name="patients:my_profile" icon="person" label="Profile" li_class="d-none d-lg-block" %}
-          </ul>
-
-          {# Phone: the patient's name and Log out at the bottom of the drawer #}
-          <div class="cmq-drawer-foot d-lg-none">
-            <span class="cmq-drawer-user">{{ user.get_full_name|title }}</span>
-            <form method="post" action="{% url 'logout' %}" class="cmq-drawer-logout">
-              {% csrf_token %}
-              <button type="submit"><i class="bi bi-box-arrow-right"></i> Log out</button>
-            </form>
-          </div>
-
-          {# Desktop: the usual user menu on the right #}
-          <div class="dropdown d-none d-lg-block">
-            <button class="btn btn-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="bi bi-person-circle"></i>
-              {{ user.get_full_name }}
-              <span class="cmq-user-role">[{{ user.get_role_display }}]</span>
-            </button>
-            <ul class="dropdown-menu dropdown-menu-end">
-              <li>
-                <form method="post" action="{% url 'logout' %}">
-                  {% csrf_token %}
-                  <button type="submit" class="dropdown-item"><i class="bi bi-box-arrow-right"></i> Logout</button>
-                </form>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </div>
-
-    {% elif user.is_authenticated %}
-      <button class="navbar-toggler d-xl-none" type="button" data-bs-toggle="collapse" data-bs-target="#cmqNav"
-              aria-controls="cmqNav" aria-expanded="false" aria-label="Toggle navigation">
-        <i class="bi bi-list"></i>
-      </button>
-
-      <div class="collapse navbar-collapse" id="cmqNav">
-        {# Role menus from UI.md §4. Links to pages not built yet show as "Coming soon". #}
-        <ul class="navbar-nav mx-auto gap-xl-3">
-          {% if user.role == "NURSE" %}
-            {% include "_nav_link.html" with name="dashboard" icon="grid" label="Dashboard" %}
-            {% include "_nav_link.html" with name="queueing:board" icon="list-ol" label="Queue board" %}
-            {% include "_nav_link.html" with name="queueing:walk_in" icon="person-plus" label="Walk-in" %}
-            {% include "_nav_link.html" with name="patients:list" icon="people" label="Patients" %}
-            {% include "_nav_link.html" with name="pharmacy:medicine_list" icon="capsule" label="Medicine" %}
-            {% include "_nav_link.html" with name="pharmacy:dispense_list" icon="bag-check" label="Dispense" %}
-            {% include "_nav_link.html" with name="billing:bill_list" icon="receipt" label="Billing" %}
-            {% include "_nav_link.html" with name="roster" icon="calendar-week" label="Schedules" %}
-          {% elif user.role == "DOCTOR" %}
-            {% include "_nav_link.html" with name="dashboard" icon="grid" label="Dashboard" %}
-            {% include "_nav_link.html" with name="queueing:console" icon="clipboard2-pulse" label="Doctor console" %}
-            {% include "_nav_link.html" with name="consultation:list" icon="journal-medical" label="Consultations" %}
-            {% include "_nav_link.html" with name="patients:list" icon="people" label="Patients" %}
-            {% include "_nav_link.html" with name="pharmacy:medicine_list" icon="capsule" label="Medicine" %}
-            {% include "_nav_link.html" with name="roster" icon="calendar-week" label="Schedules" %}
-          {% else %}
-            {% include "_nav_link.html" with name="dashboard" icon="grid" label="Dashboard" %}
-            {% include "_nav_link.html" with name="staff_list" icon="person-badge" label="Staff" %}
-            {% include "_nav_link.html" with name="roster" icon="calendar-week" label="Schedules" %}
-            {% include "_nav_link.html" with name="patients:list" icon="people" label="Patients" %}
-            {% include "_nav_link.html" with name="pharmacy:medicine_list" icon="capsule" label="Medicine" %}
-            {% include "_nav_link.html" with name="billing:bill_list" icon="receipt" label="Billing" %}
-            {% include "_nav_link.html" with name="billing:sales_summary" icon="graph-up" label="Sales summary" %}
-          {% endif %}
-        </ul>
-
-        <div class="dropdown">
-          <button class="btn btn-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-            <i class="bi bi-person-circle"></i>
-            {{ user.get_full_name }}
-            <span class="cmq-user-role">[{{ user.get_role_display }}]</span>
-          </button>
-          <ul class="dropdown-menu dropdown-menu-end">
-            <li>
-              <form method="post" action="{% url 'logout' %}">
-                {% csrf_token %}
-                <button type="submit" class="dropdown-item"><i class="bi bi-box-arrow-right"></i> Logout</button>
-              </form>
-            </li>
-          </ul>
-        </div>
-      </div>
     {% endif %}
-  </div>
-</nav>
-{% endwith %}
+  </nav>
+
+  {# The menu: offcanvas drawer below 992px, always-visible sidebar from 992px (Bootstrap offcanvas-lg) #}
+  <aside class="offcanvas-lg offcanvas-start cmq-sidebar" tabindex="-1" id="cmqDrawer" aria-labelledby="cmqDrawerTitle">
+    <div class="offcanvas-body">
+      <h2 class="cmq-drawer-title" id="cmqDrawerTitle"><a class="cmq-wordmark" href="{% url 'home' %}">ClinicMQ</a></h2>
+
+      <ul class="nav flex-column cmq-side-nav">
+        {% if user.role == "PATIENT" %}
+          {% include "_nav_link.html" with name="dashboard" icon="house" label="Home" %}
+          {% include "_nav_link.html" with name="queueing:get_number" icon="plus-lg" label="Get number" %}
+          {% include "_nav_link.html" with name="queueing:my_queue" icon="ticket-perforated" label="My queue" %}
+          {% include "_nav_link.html" with name="patients:my_visits" icon="clock-history" label="My visits" %}
+          {% include "_nav_link.html" with name="billing:my_bills" icon="receipt" label="My bills" %}
+          {# Phones show Profile as an icon in the top bar instead #}
+          {% include "_nav_link.html" with name="patients:my_profile" icon="person" label="Profile" li_class="d-none d-lg-block" %}
+        {% elif user.role == "NURSE" %}
+          {% include "_nav_link.html" with name="dashboard" icon="grid" label="Dashboard" %}
+          {% include "_nav_link.html" with name="queueing:board" icon="list-ol" label="Queue board" %}
+          {% include "_nav_link.html" with name="queueing:walk_in" icon="person-plus" label="Walk-in" %}
+          {% include "_nav_link.html" with name="patients:list" icon="people" label="Patients" %}
+          {% include "_nav_link.html" with name="consultation:list" icon="journal-medical" label="Consultations" %}
+          {% include "_nav_link.html" with name="pharmacy:medicine_list" icon="capsule" label="Medicine" %}
+          {% include "_nav_link.html" with name="pharmacy:dispense_list" icon="bag-check" label="Dispense" %}
+          {% include "_nav_link.html" with name="billing:bill_list" icon="receipt" label="Billing" %}
+          {% include "_nav_link.html" with name="roster" icon="calendar-week" label="Schedules" %}
+        {% elif user.role == "DOCTOR" %}
+          {% include "_nav_link.html" with name="dashboard" icon="grid" label="Dashboard" %}
+          {% include "_nav_link.html" with name="queueing:console" icon="clipboard2-pulse" label="Doctor console" %}
+          {% include "_nav_link.html" with name="consultation:list" icon="journal-medical" label="Consultations" %}
+          {% include "_nav_link.html" with name="patients:list" icon="people" label="Patients" %}
+          {% include "_nav_link.html" with name="pharmacy:medicine_list" icon="capsule" label="Medicine" %}
+          {% include "_nav_link.html" with name="roster" icon="calendar-week" label="Schedules" %}
+        {% else %}
+          {% include "_nav_link.html" with name="dashboard" icon="grid" label="Dashboard" %}
+          {% include "_nav_link.html" with name="staff_list" icon="person-badge" label="Staff" %}
+          {% include "_nav_link.html" with name="roster" icon="calendar-week" label="Schedules" %}
+          {% include "_nav_link.html" with name="patients:list" icon="people" label="Patients" %}
+          {% include "_nav_link.html" with name="pharmacy:medicine_list" icon="capsule" label="Medicine" %}
+          {% include "_nav_link.html" with name="billing:bill_list" icon="receipt" label="Billing" %}
+          {% include "_nav_link.html" with name="billing:sales_summary" icon="graph-up" label="Sales summary" %}
+        {% endif %}
+      </ul>
+
+      {# Bottom: who is logged in, and Log out #}
+      <div class="cmq-drawer-foot">
+        <div class="cmq-drawer-user">
+          <span class="cmq-drawer-name">{% if user.role == "PATIENT" %}{{ user.get_full_name|title }}{% else %}{{ user.get_full_name }}{% endif %}</span>
+          <span class="cmq-user-role">{{ user.get_role_display }}</span>
+        </div>
+        <form method="post" action="{% url 'logout' %}" class="cmq-drawer-logout">
+          {% csrf_token %}
+          <button type="submit"><i class="bi bi-box-arrow-right"></i> Log out</button>
+        </form>
+      </div>
+    </div>
+  </aside>
+{% else %}
+  <nav class="cmq-navbar">
+    <div class="container-xl">
+      <a class="cmq-wordmark" href="{% url 'home' %}">ClinicMQ</a>
+    </div>
+  </nav>
+{% endif %}

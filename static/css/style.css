@@ -90,48 +90,14 @@ h1, h2, h3, h4, h5, h6,
   vertical-align: baseline;
 }
 
-/* ---------- Navbar ---------- */
+/* ---------- Top bar (logged out, and phones when logged in) ---------- */
 .cmq-navbar {
   background: var(--cmq-paper);
   border-bottom: 1px solid var(--cmq-line);
   padding: 12px 0;
 }
-.cmq-navbar .nav-link {
-  color: var(--cmq-muted);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 15px;
-  white-space: nowrap;
-}
-.cmq-navbar .dropdown-toggle { white-space: nowrap; }
-@media (min-width: 992px) {
-  .cmq-navbar .navbar-nav.gap-lg-3,
-  .cmq-navbar .navbar-nav.gap-xl-3 { gap: 0 14px !important; }
-}
-/* Patients, 992px to 1199px: drop the [Patient] tag so the name button fits */
-@media (min-width: 992px) and (max-width: 1199.98px) {
-  .cmq-navbar-patient .cmq-user-role { display: none; }
-}
-@media (min-width: 1200px) {
-  .cmq-navbar:not(.cmq-navbar-patient) .navbar-nav { padding: 0 20px; }  /* space beside the logo and name */
-}
-/* Staff menus are long: from 1200px to 1399px show the links without icons
-   and the name without the [Role] tag, so the bar stays on one line. */
-@media (min-width: 1200px) and (max-width: 1399.98px) {
-  .cmq-navbar:not(.cmq-navbar-patient) .navbar-nav .nav-link .bi,
-  .cmq-navbar:not(.cmq-navbar-patient) .cmq-user-role { display: none; }
-}
-.cmq-navbar .nav-link:hover,
-.cmq-navbar .nav-link:focus { color: var(--cmq-ink); }
-.cmq-navbar .nav-link.active {
-  color: var(--cmq-ink);
-  text-decoration: underline;
-  text-underline-offset: 6px;
-}
-.cmq-navbar .navbar-toggler { border-color: var(--cmq-line); }
-.cmq-navbar .navbar-toggler:focus { box-shadow: none; }
-.cmq-user-role { color: var(--cmq-muted); font-size: 15px; }
+.cmq-topbar { display: flex; align-items: center; gap: 14px; padding: 12px 16px; }
+.cmq-topbar .cmq-topbar-profile { margin-left: auto; }
 .dropdown-menu { border-color: var(--cmq-line); border-radius: var(--cmq-radius); box-shadow: none; }
 .dropdown-item { font-size: 17px; }
 .dropdown-item:hover { background: var(--cmq-wash); }
@@ -413,7 +379,7 @@ h1, h2, h3, h4, h5, h6,
 }
 
 /* Links to pages that aren't built yet */
-.cmq-navbar .nav-link.cmq-soon { color: #b5b5b5; cursor: default; }
+.cmq-side-nav .nav-link.cmq-soon { color: #b5b5b5; cursor: default; }
 
 /* ---------- Patient home ---------- */
 .cmq-ticket { text-align: center; padding: 28px 24px; }
@@ -831,42 +797,51 @@ a.cmq-tag-mc:hover { border-color: var(--cmq-ink); color: var(--cmq-ink); }
 .flatpickr-day.today:hover { background: var(--cmq-wash); color: var(--cmq-ink); border-color: var(--cmq-red); }
 .flatpickr-months .flatpickr-month, .flatpickr-current-month .flatpickr-monthDropdown-months { font-family: var(--cmq-font); }
 
-/* ---------- Patient drawer (phones): slides in from the left over the page ---------- */
-.cmq-drawer.offcanvas { --bs-offcanvas-width: min(280px, 80vw); border-right: 1px solid var(--cmq-line); }
-.cmq-drawer .offcanvas-header { padding: 22px 20px 10px; }
-.cmq-drawer-title { margin: 0; line-height: 1; }
+/* ---------- Menu: fixed sidebar from 992px, slide-in drawer on phones ----------
+   One menu for every role (templates/_navbar.html, Bootstrap offcanvas-lg). */
+.cmq-sidebar { --cmq-sidebar-width: 248px; }
+.cmq-sidebar.offcanvas-lg { --bs-offcanvas-width: min(280px, 80vw); border-right: 1px solid var(--cmq-line); }
+.cmq-sidebar .offcanvas-body { display: flex; flex-direction: column; padding: 22px 16px 20px; }
+.cmq-drawer-title { margin: 0 0 18px 10px; line-height: 1; }
 .cmq-drawer-title .cmq-wordmark { font-size: 26px; }
-.cmq-drawer .offcanvas-body { display: flex; flex-direction: column; padding: 4px 20px 24px; }
-.cmq-drawer .nav-link { font-size: 18px; color: var(--cmq-ink); padding: 9px 0; gap: 10px; }
-.cmq-drawer .nav-link .bi { width: 20px; color: var(--cmq-muted); }
-.cmq-drawer .nav-link.active { font-weight: 700; text-decoration: none; }
-.cmq-drawer .nav-link.active .bi { color: var(--cmq-ink); }
+.cmq-side-nav { gap: 2px; }
+.cmq-side-nav .nav-link {
+  display: flex; align-items: center; gap: 12px; padding: 9px 10px;
+  border-radius: var(--cmq-radius); font-size: 16px; color: var(--cmq-ink-soft); white-space: nowrap;
+}
+.cmq-side-nav .nav-link .bi { width: 20px; font-size: 18px; color: var(--cmq-muted); }
+.cmq-side-nav .nav-link:hover { background: var(--cmq-wash); color: var(--cmq-ink); }
+.cmq-side-nav .nav-link.active { background: var(--cmq-wash); color: var(--cmq-ink); font-weight: 600; }
+.cmq-side-nav .nav-link.active .bi { color: var(--cmq-ink); }
 .cmq-drawer-foot {
-  margin-top: auto; padding-top: 16px;
+  margin-top: auto; padding: 16px 10px 0; border-top: 1px solid var(--cmq-line);
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
-.cmq-drawer-user { font-size: 18px; color: var(--cmq-ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmq-drawer-user { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.cmq-drawer-name { font-size: 16px; color: var(--cmq-ink); overflow-wrap: anywhere; }  /* long names wrap */
+.cmq-user-role { color: var(--cmq-muted); font-size: 13px; }
 .cmq-drawer-logout { flex-shrink: 0; }
 .cmq-drawer-logout button {
-  display: inline-flex; align-items: center; gap: 10px; padding: 9px 0;
-  border: 0; background: none; font: inherit; font-size: 18px; color: var(--cmq-red);
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 0;
+  border: 0; background: none; font: inherit; font-size: 16px; color: var(--cmq-red);
   -webkit-appearance: none; appearance: none; border-radius: 0;
 }
+.cmq-drawer-logout button:hover { text-decoration: underline; text-underline-offset: 3px; }
 @media (min-width: 992px) {
-  /* Desktop: the drawer turns back into the normal bar */
-  .cmq-drawer .offcanvas-body { flex-direction: row; align-items: center; flex-grow: 1; padding: 0; }
-  .cmq-drawer .nav-link { font-size: 15px; color: var(--cmq-muted); padding: var(--bs-nav-link-padding-y) 0; gap: 6px; }
-  .cmq-drawer .nav-link .bi { width: auto; color: inherit; }
-  .cmq-drawer .nav-link.active { font-weight: 400; color: var(--cmq-ink); text-decoration: underline; }
+  /* Desktop: the menu stays open as a column on the left; the page moves right to make room */
+  .cmq-sidebar.offcanvas-lg {
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 1030;
+    width: var(--cmq-sidebar-width); overflow-y: auto; background: var(--cmq-paper) !important;
+  }
+  .cmq-sidebar.offcanvas-lg .offcanvas-body { height: 100%; flex-grow: 1; padding: 24px 16px 20px; }
+  body:has(> .cmq-sidebar) { padding-left: 248px; }
 }
-/* Patients on phones: menu button on the left, before the ClinicMQ logo */
-@media (max-width: 991.98px) {
-  .cmq-navbar-patient .container-xl { justify-content: flex-start; gap: 14px; }
-  .cmq-navbar-patient .navbar-toggler { order: -1; }
-  .cmq-navbar-patient .cmq-topbar-profile { order: 1; margin-left: auto; }
+@media print {
+  .cmq-sidebar, .cmq-topbar { display: none !important; }
+  body:has(> .cmq-sidebar) { padding-left: 0; }
 }
 /* Square menu button, and the matching square Profile icon (patients, phones) */
-.cmq-navbar .navbar-toggler,
+.cmq-menu-btn,
 .cmq-topbar-profile {
   width: 42px; height: 42px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;

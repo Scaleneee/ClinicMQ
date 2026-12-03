@@ -191,6 +191,8 @@ class ListDetailScreenTests(ConsultationTestCase):
         self.client.force_login(self.nurse.user)
         page = self.client.get(reverse("consultation:list"))
         self.assertContains(page, "Viral fever")
+        self.assertContains(page, f'href="{reverse("consultation:list")}"')  # in the nurse's menu
+        self.assertNotContains(page, "Visits waiting for your notes")      # doctors only
         self.assertContains(page, "Siti Nurhaliza")
         self.assertContains(page, "2 days")
         page = self.client.get(reverse("consultation:list") + "?q=nothing")

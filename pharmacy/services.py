@@ -6,7 +6,7 @@ Rules:
   - Only nurses add, edit, restock and dispense; only admins delete; all staff can view
   - Name starts with a letter (A-Z) and is unique (ignoring case), unit price > 0, quantity >= 0, reorder level >= 0,
     expiry date in the future
-  - Restock creates a batch with its own expiry date
+  - Restock adds to the stock; the new expiry date is optional, but needed once the stock has expired
   - A medicine that was ever prescribed can't be deleted (its history must stay)
   - Dispense: the stock goes down automatically and the nurse and time are logged;
     never more than is in stock, never an expired medicine, and each prescription item only once
@@ -19,12 +19,12 @@ from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import Count, F, Q
 from django.utils import timezone
 
 from queueing.models import QueueTicket
 
-from .models import Medicine, MedicineBatch, PrescriptionItem
+from .models import Medicine, PrescriptionItem
 
 EXPIRING_DAYS = 30            # "Expiring soon" = expires within this many days
 MAX_PRICE = Decimal("100000")  # sanity limits for typing mistakes
@@ -35,7 +35,6 @@ FILTERS = [  # (key, label) for the filter pills
     ("all", "All"),
     ("low", "Low stock"),
     ("expiring", "Expiring soon"),
-    ("expired", "Expired"),
     ("out", "Out of stock"),
 ]
 
@@ -69,46 +68,47 @@ def stock_badges(medicine, today=None):
     """[(label, badge style), ...] for a medicine: stock first, then expiry."""
     today = today or timezone.localdate()
     badges = []
-    if medicine.available_quantity == 0:
+    if medicine.quantity == 0:
         badges.append(("Out of stock", "out"))
-    elif medicine.available_quantity <= medicine.reorder_level:
+    elif medicine.quantity <= medicine.reorder_level:
         badges.append(("Low stock", "waiting"))
-    if medicine.expired_quantity:
+    if medicine.expiry_date <= today:
         badges.append(("Expired", "out"))
-    if medicine.available_expiry and medicine.available_expiry <= soon_date(today):
+    elif medicine.expiry_date <= soon_date(today):
         badges.append(("Expiring soon", "missed"))
     return badges
 
 
 def _filter_q(key, today):
     return {
-        "low": Q(available_quantity__lte=F("reorder_level")),
-        "expiring": Q(available_expiry__lte=soon_date(today)),
-        "expired": Q(expired_quantity__gt=0),
-        "out": Q(available_quantity=0),
+        "low": Q(quantity__lte=F("reorder_level")),       # includes out of stock
+        "expiring": Q(expiry_date__lte=soon_date(today)),  # includes expired
+        "out": Q(quantity=0),
     }.get(key, Q())
 
 
-def _inventory_search(query, category, today):
-    qs = Medicine.objects.filter(is_active=True).with_inventory(today)
+def list_medicines(*, viewed_by, query="", category="", status="all"):
+    """Active medicines by name, filtered. Each gets .badges."""
+    _require_viewer(viewed_by)
+    today = timezone.localdate()
+    qs = Medicine.objects.filter(is_active=True)
     query = (query or "").strip()
     if query:
         qs = qs.filter(Q(name__icontains=query) | Q(category__icontains=query))
     if category:
         qs = qs.filter(category__iexact=category)
-    return qs
-
-
-def list_medicines(*, viewed_by, query="", category="", status="all"):
-    _require_viewer(viewed_by)
-    today = timezone.localdate()
-    return _inventory_search(query, category, today).filter(_filter_q(status, today)).order_by("name")
+    return qs.filter(_filter_q(status, today)).order_by("name")
 
 
 def filter_counts(*, query="", category=""):
+    """How many medicines each filter pill would show (with the same search and category)."""
     today = timezone.localdate()
-    qs = _inventory_search(query, category, today)
-    return {key: qs.filter(_filter_q(key, today)).count() for key, _ in FILTERS}
+    qs = Medicine.objects.filter(is_active=True)
+    if query:
+        qs = qs.filter(Q(name__icontains=query) | Q(category__icontains=query))
+    if category:
+        qs = qs.filter(category__iexact=category)
+    return qs.aggregate(**{key: Count("pk", filter=_filter_q(key, today)) for key, _ in FILTERS})
 
 
 def categories():
@@ -129,6 +129,7 @@ def _as_int(value):
 def _clean(data, *, medicine=None):
     """Check the medicine fields. Returns (errors, cleaned data)."""
     errors = {}
+    today = timezone.localdate()
     name = " ".join((data.get("name") or "").split())
     category = " ".join((data.get("category") or "").split())
     unit = " ".join((data.get("unit") or "").split())
@@ -165,6 +166,14 @@ def _clean(data, *, medicine=None):
     elif price >= MAX_PRICE:
         errors["unit_price"] = "Unit price is too large."
 
+    quantity = _as_int(data.get("quantity"))
+    if quantity is None:
+        errors["quantity"] = "Enter the quantity in stock."
+    elif quantity < 0:
+        errors["quantity"] = "Quantity can't be negative."
+    elif quantity > MAX_QUANTITY:
+        errors["quantity"] = "Quantity is too large."
+
     reorder = _as_int(data.get("reorder_level"))
     if reorder is None:
         errors["reorder_level"] = "Enter the reorder level."
@@ -173,45 +182,26 @@ def _clean(data, *, medicine=None):
     elif reorder > MAX_QUANTITY:
         errors["reorder_level"] = "Reorder level is too large."
 
-    cleaned = dict(name=name, category=category, unit=unit, unit_price=price, reorder_level=reorder)
-    if medicine is None:
-        quantity = _as_int(data.get("quantity"))
-        if quantity is None:
-            errors["quantity"] = "Enter the quantity in stock."
-        elif quantity < 0:
-            errors["quantity"] = "Quantity can't be negative."
-        elif quantity > MAX_QUANTITY:
-            errors["quantity"] = "Quantity is too large."
-        expiry = data.get("expiry_date")
-        error = _expiry_error(expiry)
-        if error:
-            errors["expiry_date"] = error
-        cleaned.update(quantity=quantity, expiry_date=expiry)
-    return errors, cleaned
+    expiry = data.get("expiry_date")
+    unchanged = medicine is not None and expiry == medicine.expiry_date
+    if not isinstance(expiry, dt.date):
+        errors["expiry_date"] = "Enter the expiry date."
+    elif expiry <= today and not unchanged:  # an old date can stay while editing other fields
+        errors["expiry_date"] = "Expiry date must be in the future."
 
-
-def _expiry_error(expiry, today=None):
-    if not isinstance(expiry, dt.date) or isinstance(expiry, dt.datetime):
-        return "Enter the expiry date."
-    if expiry <= (today or timezone.localdate()):
-        return "Expiry date must be in the future."
+    return errors, {"name": name, "category": category, "unit": unit, "unit_price": price,
+                    "quantity": quantity, "reorder_level": reorder, "expiry_date": expiry}
 
 
 # ---------------------------------------------------------------------------
 # Create / update / restock / delete
 # ---------------------------------------------------------------------------
-@transaction.atomic
 def create_medicine(*, created_by, **data):
     _nurse_of(created_by, "add medicines")
     errors, cleaned = _clean(data)
     if errors:
         raise ValidationError(errors)
-    quantity = cleaned.pop("quantity")
-    expiry_date = cleaned.pop("expiry_date")
-    medicine = Medicine.objects.create(**cleaned)
-    if quantity:
-        medicine.batches.create(quantity=quantity, expiry_date=expiry_date)
-    return Medicine.objects.with_inventory().get(pk=medicine.pk)
+    return Medicine.objects.create(**cleaned)
 
 
 def _get_for_update(medicine_id):
@@ -236,24 +226,29 @@ def update_medicine(*, updated_by, medicine_id, **data):
 
 @transaction.atomic
 def restock_medicine(*, restocked_by, medicine_id, add_quantity, expiry_date=None):
+    """Add new stock. A new expiry date replaces the old one (needed if the stock has expired)."""
     _nurse_of(restocked_by, "restock medicines")
     medicine = _get_for_update(medicine_id)
     today = timezone.localdate()
-    current = Medicine.objects.with_inventory(today).get(pk=medicine.pk)
     errors = {}
     added = _as_int(add_quantity)
     if added is None or added <= 0:
         errors["add_quantity"] = "Enter how many to add (more than 0)."
-    elif current.quantity + added > MAX_QUANTITY:
+    elif medicine.quantity + added > MAX_QUANTITY:
         errors["add_quantity"] = "That's more stock than the system allows."
-    error = _expiry_error(expiry_date, today)
-    if error:
-        errors["expiry_date"] = error
+    if expiry_date:
+        if expiry_date <= today:
+            errors["expiry_date"] = "Expiry date must be in the future."
+    elif medicine.expiry_date <= today:
+        errors["expiry_date"] = "The current stock has expired. Enter the new stock's expiry date."
     if errors:
         raise ValidationError(errors)
 
-    medicine.batches.create(quantity=added, expiry_date=expiry_date)
-    return Medicine.objects.with_inventory(today).get(pk=medicine.pk)
+    medicine.quantity += added
+    if expiry_date:
+        medicine.expiry_date = expiry_date
+    medicine.save(update_fields=["quantity", "expiry_date"])
+    return medicine
 
 
 def delete_blocked_reason(medicine):
@@ -290,17 +285,16 @@ def pending_dispense():
             .order_by("ticket__completed_at", "created_at"))
 
 
-def item_problem(item):
+def item_problem(item, today=None):
     """Why a prescription item can't be dispensed now, or None."""
+    today = today or timezone.localdate()
     med = item.medicine
     if item.dispensed:
         return f"{med.name} was already dispensed."
-    if not med.is_active:
-        return f"{med.name} is no longer stocked."
-    if not med.available_quantity and med.expired_quantity:
+    if med.expiry_date <= today:
         return f"{med.name} has expired and can't be dispensed. Restock it with new stock first."
-    if item.quantity > med.available_quantity:
-        return f"Not enough stock for {med.name} (need {item.quantity}, have {med.available_quantity})."
+    if item.quantity > med.quantity:
+        return f"Not enough stock for {med.name} (need {item.quantity}, have {med.quantity})."
     return None
 
 
@@ -314,7 +308,7 @@ def dispense_items(*, dispensed_by, consultation_id, medicine_ids):
 
     nurse = _nurse_of(dispensed_by, "dispense medicines")
     try:
-        consultation = Consultation.objects.select_for_update().select_related("ticket").get(pk=consultation_id)
+        consultation = Consultation.objects.select_related("ticket").get(pk=consultation_id)
     except Consultation.DoesNotExist:
         raise ValidationError("Consultation not found.")
     if consultation.ticket.status != QueueTicket.Status.COMPLETED:
@@ -325,35 +319,23 @@ def dispense_items(*, dispensed_by, consultation_id, medicine_ids):
         raise ValidationError("Tick at least one medicine to dispense.")
 
     # Lock the medicines so two nurses can't take the same stock at once.
-    locked_ids = list(
-        Medicine.objects.filter(pk__in=wanted).order_by("pk")
-        .select_for_update().values_list("pk", flat=True)
-    )
+    medicines = Medicine.objects.select_for_update().in_bulk(sorted(wanted))
     items = list(PrescriptionItem.objects.filter(consultation=consultation, medicine_id__in=wanted))
     if len(items) != len(wanted):
         raise ValidationError("Some of those medicines aren't in this prescription. Reload the page and try again.")
 
     today = timezone.localdate()
-    medicines = Medicine.objects.with_inventory(today).in_bulk(locked_ids)
     for item in items:
         item.medicine = medicines[item.medicine_id]
-    problems = [p for p in (item_problem(i) for i in items) if p]
+    problems = [p for p in (item_problem(i, today) for i in items) if p]
     if problems:
         raise ValidationError(problems)
 
     now = timezone.now()
     for item in items:
         med = item.medicine
-        remaining = item.quantity
-        changed_batches = []
-        for batch in med.batches.filter(quantity__gt=0, expiry_date__gt=today):
-            used = min(batch.quantity, remaining)
-            batch.quantity -= used
-            remaining -= used
-            changed_batches.append(batch)
-            if not remaining:
-                break
-        MedicineBatch.objects.bulk_update(changed_batches, ["quantity"])
+        med.quantity -= item.quantity
+        med.save(update_fields=["quantity"])
         PrescriptionItem.objects.filter(consultation=consultation, medicine=med, dispensed=False).update(
             dispensed=True, dispensed_at=now, dispensed_by=nurse)
         item.dispensed, item.dispensed_at, item.dispensed_by = True, now, nurse

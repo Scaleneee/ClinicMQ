@@ -20,18 +20,15 @@
   <form method="post" novalidate class="cmq-card">
     {% csrf_token %}
     <dl class="cmq-details mb-4">
-      <dt>Available stock</dt>
+      <dt>Current stock</dt>
       <dd>
-        {{ medicine.available_quantity }} {{ medicine.unit }}
+        {{ medicine.quantity }} {{ medicine.unit }}
         {% for label, style in badges %}{% include "_status_badge.html" with label=label style=style %}{% endfor %}
       </dd>
-      {% if medicine.expired_quantity %}
-        <dt>Expired stock</dt><dd>{{ medicine.expired_quantity }} {{ medicine.unit }}</dd>
-      {% endif %}
-      <dt>Earliest expiry</dt><dd>{{ medicine.expiry_date|date:"j M Y"|default:"–" }}</dd>
+      <dt>Current expiry</dt><dd>{{ medicine.expiry_date|date:"j M Y" }}</dd>
     </dl>
     {% include "_field.html" with field=form.add_quantity %}
-    {% include "_field.html" with field=form.expiry_date %}
+    {% include "_field.html" with field=form.expiry_date optional=True %}
     <div class="d-flex gap-2 justify-content-end">
       <a class="btn btn-secondary" href="{% url 'pharmacy:medicine_list' %}">Cancel</a>
       <button type="submit" class="btn btn-success"><i class="bi bi-box-seam"></i> Restock</button>

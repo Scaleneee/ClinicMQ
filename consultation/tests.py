@@ -39,20 +39,15 @@ class ConsultationTestCase(TestCase):
         Shift.objects.create(staff=self.doc, shift_date=TODAY, session="MORNING")
         self.patient = Patient.objects.create(ic_no="900101-14-5678", full_name="SITI NURHALIZA", gender="F",
                                               date_of_birth=dt.date(1990, 1, 1), phone="012-3456789")
-        self.para = Medicine.objects.create(
-            name="Paracetamol 500mg", category="Analgesic", unit="tablets",
-            unit_price=Decimal("0.50"),
-        )
-        self.para.batches.create(quantity=100, expiry_date=TODAY + dt.timedelta(days=365))
-        self.syrup = Medicine.objects.create(
-            name="Cough syrup 100ml", category="Cough", unit="bottles",
-            unit_price=Decimal("8.00"),
-        )
-        self.syrup.batches.create(quantity=2, expiry_date=TODAY + dt.timedelta(days=365))
-        self.empty = Medicine.objects.create(
-            name="Amoxicillin 250mg", category="Antibiotic", unit="capsules",
-            unit_price=Decimal("1.00"),
-        )
+        self.para = Medicine.objects.create(name="Paracetamol 500mg", category="Analgesic", unit="tablets",
+                                            unit_price=Decimal("0.50"), quantity=100,
+                                            expiry_date=TODAY + dt.timedelta(days=365))
+        self.syrup = Medicine.objects.create(name="Cough syrup 100ml", category="Cough", unit="bottles",
+                                             unit_price=Decimal("8.00"), quantity=2,
+                                             expiry_date=TODAY + dt.timedelta(days=365))
+        self.empty = Medicine.objects.create(name="Amoxicillin 250mg", category="Antibiotic", unit="capsules",
+                                             unit_price=Decimal("1.00"), quantity=0,
+                                             expiry_date=TODAY + dt.timedelta(days=365))
         self.ticket = self.with_doctor()
 
     def staff(self, name, role):

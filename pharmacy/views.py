@@ -7,13 +7,12 @@ All staff can view the inventory; only nurses add, edit, restock and dispense; o
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.decorators import role_required
 
 from . import services as ps
-from .forms import MedicineDetailsForm, MedicineForm, RestockForm
+from .forms import MedicineForm, RestockForm
 from .models import Medicine
 
 VIEW_ROLES = ("NURSE", "DOCTOR", "ADMIN")
@@ -31,7 +30,7 @@ def _add_service_errors(form, error):
 
 
 def _active_medicine(pk):
-    return get_object_or_404(Medicine.objects.with_inventory(), pk=pk, is_active=True)
+    return get_object_or_404(Medicine, pk=pk, is_active=True)
 
 
 # ---------------------------------------------------------------------------
@@ -94,8 +93,8 @@ def medicine_create(request):
 @role_required("NURSE")
 def medicine_edit(request, pk):
     medicine = _active_medicine(pk)
-    initial = {f: getattr(medicine, f) for f in MedicineDetailsForm.base_fields}
-    form = MedicineDetailsForm(request.POST or None, initial=initial)
+    initial = {f: getattr(medicine, f) for f in MedicineForm.base_fields}
+    form = MedicineForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         try:
             m = ps.update_medicine(updated_by=request.user, medicine_id=medicine.pk, **form.cleaned_data)
@@ -124,7 +123,7 @@ def medicine_restock(request, pk):
         except PermissionDenied as e:
             messages.error(request, str(e))
         else:
-            messages.success(request, f"{m.name} restocked. Now {m.available_quantity} {m.unit} available.")
+            messages.success(request, f"{m.name} restocked. Now {m.quantity} {m.unit} in stock.")
             return redirect("pharmacy:medicine_list")
     return render(request, "pharmacy/medicine_restock.html", {
         "form": form, "medicine": medicine, "badges": ps.stock_badges(medicine),
@@ -182,11 +181,7 @@ def dispense_detail(request, consultation_id):
                 return redirect("pharmacy:dispense_list")
         return redirect("pharmacy:dispense_detail", consultation_id=c.pk)
 
-    items = list(
-        c.prescription_items.select_related("dispensed_by")
-        .prefetch_related(Prefetch("medicine", queryset=Medicine.objects.with_inventory()))
-        .order_by("medicine__name")
-    )
+    items = list(c.prescription_items.select_related("medicine", "dispensed_by").order_by("medicine__name"))
     for i in items:
         i.problem = None if i.dispensed else ps.item_problem(i)
     return render(request, "pharmacy/dispense_detail.html", {

@@ -71,7 +71,7 @@
         </div>
         <form method="post" action="{% url 'logout' %}" class="cmq-drawer-logout">
           {% csrf_token %}
-          <button type="submit"><i class="bi bi-box-arrow-right"></i> Log out</button>
+          <button type="submit" aria-label="Log out" title="Log out"><i class="bi bi-box-arrow-right"></i></button>
         </form>
       </div>
     </div>

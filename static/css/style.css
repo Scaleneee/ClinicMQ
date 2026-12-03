@@ -813,21 +813,22 @@ a.cmq-tag-mc:hover { border-color: var(--cmq-ink); color: var(--cmq-ink); }
 .cmq-side-nav .nav-link:hover { background: var(--cmq-wash); color: var(--cmq-ink); }
 .cmq-side-nav .nav-link.active { background: var(--cmq-wash); color: var(--cmq-ink); font-weight: 600; }
 .cmq-side-nav .nav-link.active .bi { color: var(--cmq-ink); }
-/* Name and role across the full width, Log out on its own row underneath */
+/* Name with the role under it on the left, Log out as a red icon button on the right */
 .cmq-drawer-foot {
-  margin-top: auto; padding: 16px 10px 0; border-top: 1px solid var(--cmq-line);
-  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  margin-top: auto; padding: 16px 0 0 10px; border-top: 1px solid var(--cmq-line);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
-.cmq-drawer-user { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.cmq-drawer-user { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; }
 .cmq-drawer-name { font-size: 16px; color: var(--cmq-ink); overflow-wrap: anywhere; }  /* long names wrap */
 .cmq-user-role { color: var(--cmq-muted); font-size: 13px; }
 .cmq-drawer-logout { flex-shrink: 0; }
 .cmq-drawer-logout button {
-  display: inline-flex; align-items: center; gap: 8px; padding: 6px 0;
-  border: 0; background: none; font: inherit; font-size: 16px; color: var(--cmq-red);
-  -webkit-appearance: none; appearance: none; border-radius: 0;
+  display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0;
+  border: 0; border-radius: var(--cmq-radius); background: none; font-size: 20px; line-height: 1; color: var(--cmq-red);
+  -webkit-appearance: none; appearance: none; cursor: pointer;
 }
-.cmq-drawer-logout button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cmq-drawer-logout button:hover { background: var(--cmq-red-wash); }
+.cmq-drawer-logout button:focus-visible { outline: 2px solid var(--cmq-red); outline-offset: 1px; }
 @media (min-width: 992px) {
   /* Desktop: the menu stays open as a column on the left; the page moves right to make room */
   .cmq-sidebar.offcanvas-lg {

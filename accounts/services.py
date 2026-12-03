@@ -14,6 +14,7 @@ Errors: ValidationError (message for the user) and PermissionDenied (wrong role)
 """
 
 import datetime as dt
+import re
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
@@ -102,36 +103,104 @@ def list_staff(*, viewed_by, role=None, query=""):
 # ---------------------------------------------------------------------------
 # Create / update staff (admin)
 # ---------------------------------------------------------------------------
-def _validate_staff_fields(*, full_name, email, role, phone, exclude_user_id=None):
-    """Clean and check the shared staff fields. Returns the cleaned values."""
-    full_name = _clean_name(full_name)
+
+def _validate_staff_fields(
+    *, full_name, email, role, phone, exclude_user_id=None
+):
+    raw_name = (full_name or "").strip()
+    full_name = _clean_name(raw_name)
     email = (email or "").strip().lower()
     role = (role or "").strip().upper()
-    phone = normalize_phone(phone)
+    raw_phone = (phone or "").strip()
+
     errors = {}
 
-    if not full_name:
-        errors["full_name"] = "Full name is required."
-    elif len(full_name) > 100:
-        errors["full_name"] = "Full name must be at most 100 characters."
+    # Full name validation
+    if not raw_name:
+        errors["full_name"] = (
+            "Please enter the staff member's full name."
+        )
+    elif len(raw_name) > 100:
+        errors["full_name"] = (
+            "Full name must not exceed 100 characters."
+        )
+    elif not re.fullmatch(r"[A-Za-z ]+", raw_name):
+        errors["full_name"] = (
+            "Full name must contain English letters and spaces only."
+        )
 
-    try:
-        validate_email(email)
-    except ValidationError:
-        errors["email"] = "Enter a valid email address."
+    # Email validation
+    if not email:
+        errors["email"] = "Please enter an email address."
+    elif len(email) > 254:
+        errors["email"] = (
+            "Email address must not exceed 254 characters."
+        )
     else:
-        taken = User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email))
-        if exclude_user_id:
-            taken = taken.exclude(pk=exclude_user_id)
-        if taken.exists():
-            errors["email"] = "An account with this email already exists."
+        try:
+            validate_email(email)
+        except ValidationError:
+            errors["email"] = (
+                "Please enter a valid email address "
+                "(e.g. name@example.com)."
+            )
+        else:
+            taken = User.objects.filter(
+                Q(email__iexact=email) |
+                Q(username__iexact=email)
+            )
 
-    if role not in STAFF_ROLES:
-        errors["role"] = "Role must be Doctor, Nurse or Admin."
-    if not PHONE_PATTERN.match(phone):
-        errors["phone"] = "Phone must be in the format 01X-XXXXXXX."
+            if exclude_user_id:
+                taken = taken.exclude(pk=exclude_user_id)
 
-    return errors, {"full_name": full_name, "email": email, "role": role, "phone": phone}
+            if taken.exists():
+                errors["email"] = (
+                    "This email address is already registered. "
+                    "Please use a different email address."
+                )
+
+    # Role validation
+    if not role:
+        errors["role"] = "Please select a staff role."
+    elif role not in STAFF_ROLES:
+        errors["role"] = "Please select a valid staff role."
+
+    # Phone validation
+    if not raw_phone:
+        errors["phone"] = "Please enter a phone number."
+    elif not re.fullmatch(r"[0-9-]+", raw_phone):
+        errors["phone"] = (
+            "Phone number must contain digits "
+            "and an optional dash only."
+        )
+    elif not re.fullmatch(
+        r"01[0-9]{8,9}", raw_phone.replace("-", "")
+    ):
+        errors["phone"] = (
+            "Phone number must contain 10 or 11 digits "
+            "and start with 01."
+        )
+    elif not re.fullmatch(
+        r"01[0-9]-?[0-9]{7,8}", raw_phone
+    ):
+        errors["phone"] = (
+            "Please enter a valid phone number "
+            "(e.g. 012-3456789)."
+        )
+
+    phone = (
+        normalize_phone(raw_phone)
+        if "phone" not in errors
+        else raw_phone
+    )
+
+    return errors, {
+        "full_name": full_name,
+        "email": email,
+        "role": role,
+        "phone": phone,
+    }
+
 
 
 @transaction.atomic
@@ -139,10 +208,40 @@ def create_staff(*, created_by, full_name, email, role, phone, password, special
     """Add a doctor, nurse or admin: a login account (email = username) plus its Staff record."""
     _require_admin(created_by)
     errors, data = _validate_staff_fields(full_name=full_name, email=email, role=role, phone=phone)
+    
     try:
-        validate_password(password, user=User(email=data["email"], username=data["email"]))
+        validate_password(
+            password,
+            user=User(
+                email=data["email"],
+                username=data["email"],
+            ),
+        )
     except ValidationError as e:
-        errors["password"] = e.messages
+        password_messages = {
+            "password_too_short":
+                "Password must contain at least 8 characters.",
+
+            "password_too_common":
+                "This password is too common. "
+                "Please choose a different password.",
+
+            "password_entirely_numeric":
+                "Password must not contain only numbers.",
+
+            "password_too_similar":
+                "Password must not be too similar "
+                "to personal information.",
+        }
+
+        errors["password"] = [
+            password_messages.get(
+                error.code,
+                error.messages[0],
+            )
+            for error in e.error_list
+        ]
+
     if errors:
         raise ValidationError(errors)
 
@@ -152,7 +251,7 @@ def create_staff(*, created_by, full_name, email, role, phone, password, special
             username=data["email"], email=data["email"], password=password, role=data["role"],
         )
     except IntegrityError:
-        raise ValidationError({"email": "An account with this email already exists."})
+        raise ValidationError({"email": "This email address is already registered. Please use a different email address."})
     return Staff.objects.create(
         user=user,
         full_name=data["full_name"],

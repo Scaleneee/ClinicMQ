@@ -874,3 +874,37 @@ a.cmq-tag-mc:hover { border-color: var(--cmq-ink); color: var(--cmq-ink); }
     line-height: 1.5;
     margin-top: 5px;
 }
+/* Compact staff account form */
+
+.cmq-staff-form .cmq-page-header {
+    margin-bottom: 14px !important;
+}
+
+.cmq-staff-form .cmq-card {
+    padding: 18px 24px;
+}
+
+.cmq-staff-form .row.g-3 {
+    --bs-gutter-y: 10px;
+}
+
+.cmq-staff-form .cmq-field {
+    margin-bottom: 4px;
+}
+
+.cmq-staff-form .cmq-alert {
+    padding: 10px 14px;
+    margin-bottom: 12px;
+}
+
+.cmq-staff-form .cmq-error {
+    font-size: 13px;
+    margin-top: 4px;
+    line-height: 1.4;
+}
+
+.cmq-staff-form .cmq-staff-hint {
+    font-size: 12px;
+    line-height: 1.4;
+    margin-top: 4px;
+}

@@ -485,6 +485,14 @@ class DoctorDashboardTests(DashboardTestCase):
         self.assertEqual(page.context["stats"]["seen"], 0)
 
 
+class PasswordEyeTests(TestCase):
+    def test_password_pages_load_the_eye_button(self):
+        for name in ("login", "register"):
+            page = self.client.get(reverse(name))
+            self.assertContains(page, 'type="password"')
+            self.assertContains(page, "js/password_toggle.js")
+
+
 class SidebarMenuTests(TestCase):
     """Every logged-in role gets the same menu: a left sidebar on desktop, a drawer on phones."""
 

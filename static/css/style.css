@@ -270,6 +270,20 @@ h1, h2, h3, h4, h5, h6,
 }
 .cmq-field input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 
+/* Password box with the eye button (static/js/password_toggle.js) */
+.cmq-password { position: relative; }
+.cmq-field .cmq-password input { padding-right: 48px; }
+.cmq-password-toggle {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 40px; height: 38px; padding: 0; border: 0; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent; color: var(--cmq-muted); font-size: 18px; cursor: pointer;
+}
+.cmq-password-toggle:hover { color: var(--cmq-ink); background: var(--cmq-wash); }
+.cmq-password-toggle:focus-visible { outline: 2px solid var(--cmq-ink); outline-offset: -2px; }
+/* Edge's own eye would sit next to ours */
+input::-ms-reveal, input::-ms-clear { display: none; }
+
 /* Dropdown: same look on every browser, with a chevron on the right. */
 .cmq-field select {
   -webkit-appearance: none;

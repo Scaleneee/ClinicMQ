@@ -21,16 +21,20 @@ class StaffForm(forms.Form):
         },
     )
 
+
     email = forms.EmailField(
         label="Email",
         max_length=254,
-        help_text="Enter a valid email address (e.g. name@example.com).",
+        widget=forms.EmailInput(attrs={
+            "placeholder": "name@example.com",
+        }),
         error_messages={
             "required": "Please enter an email address.",
-            "invalid": "Please enter a valid email address (e.g. name@example.com).",
+            "invalid": "Please enter a valid email address.",
             "max_length": "Email address must not exceed 254 characters.",
         },
     )
+
 
     role = forms.ChoiceField(
         label="Role",
@@ -45,8 +49,9 @@ class StaffForm(forms.Form):
         label="Phone",
         max_length=20,
         help_text=(
-            "Enter a valid number starting with 01. (e.g. 012-3456789 or 0123456789)"
-        ),
+        "Enter 10 or 11 digits starting with 01.\n"
+        "e.g. 012-3456789 or 0123456789"
+    ),
         widget=forms.TextInput(attrs={
             "placeholder": "012-3456789",
             "inputmode": "tel",
@@ -73,7 +78,7 @@ class StaffForm(forms.Form):
         label="Temporary password",
         strip=False,
         help_text=(
-            "Password must contain at least 8 characters." 
+            "Password must contain at least 8 characters.\n" 
             "Please share it securely with the designated staff member."
         ),
         widget=forms.PasswordInput(attrs={

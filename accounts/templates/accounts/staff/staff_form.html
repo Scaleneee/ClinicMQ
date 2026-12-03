@@ -7,9 +7,9 @@
   <div class="cmq-page-header mb-4">
     <div>
       <p class="cmq-eyebrow"><a href="{% url 'staff_list' %}"><i class="bi bi-arrow-left"></i> Back</a></p>
-      <h1 class="cmq-title">{% if staff %}Edit staff{% else %}Add staff{% endif %}</h1>
+      <h1 class="cmq-title" style="font-weight: 600;">{% if staff %}Update Staff Account{% else %}Create Staff Account{% endif %}</h1>
       <p class="cmq-subtitle">
-        {% if staff %}Update details or role. The login email changes with it.{% else %}Create a login for a doctor, nurse or admin.{% endif %}
+        {% if staff %}Update details or role. The login email changes with it.{% else %}Enter staff details and set a temporary password.{% endif %}
       </p>
     </div>
   </div>

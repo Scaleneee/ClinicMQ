@@ -35,12 +35,16 @@ class PharmacyTestCase(TestCase):
         self.nurse = self.staff("Farah Lim", "NURSE")
         self.doc = self.staff("Aisyah Rahman", "DOCTOR")
         self.admin = self.staff("Kumar", "ADMIN")
-        self.para = Medicine.objects.create(name="Paracetamol 500mg", category="Analgesic", unit="tablets",
-                                            unit_price=Decimal("0.50"), quantity=100, reorder_level=20,
-                                            expiry_date=NEXT_YEAR)
-        self.syrup = Medicine.objects.create(name="Cough syrup 100ml", category="Cough", unit="bottles",
-                                             unit_price=Decimal("8.00"), quantity=5, reorder_level=10,
-                                             expiry_date=TODAY + dt.timedelta(days=10))
+        self.para = Medicine.objects.create(
+            name="Paracetamol 500mg", category="Analgesic", unit="tablets",
+            unit_price=Decimal("0.50"), reorder_level=20,
+        )
+        self.para.batches.create(quantity=100, expiry_date=NEXT_YEAR)
+        self.syrup = Medicine.objects.create(
+            name="Cough syrup 100ml", category="Cough", unit="bottles",
+            unit_price=Decimal("8.00"), reorder_level=10,
+        )
+        self.syrup.batches.create(quantity=5, expiry_date=TODAY + dt.timedelta(days=10))
 
     def staff(self, name, role):
         email = f"{name.split()[0].lower()}@clinic.my"
@@ -104,28 +108,42 @@ class MedicineCrudTests(PharmacyTestCase):
         self.assertIn("must start with a letter", e.exception.message_dict["name"][0])
         ps.create_medicine(created_by=self.nurse.user, **self.data(name="  loratadine 10mg"))  # lower case is fine
 
-    def test_edit_keeps_own_name_and_old_expiry(self):
-        Medicine.objects.filter(pk=self.syrup.pk).update(expiry_date=TODAY - dt.timedelta(days=1))
-        self.syrup.refresh_from_db()
+    def test_edit_keeps_existing_batch(self):
+        self.syrup.batches.update(expiry_date=TODAY)
         m = ps.update_medicine(updated_by=self.nurse.user, medicine_id=self.syrup.pk, **self.data(
-            name="Cough syrup 100ml", unit_price="9.00", expiry_date=self.syrup.expiry_date))
+            name="Cough syrup 100ml", unit_price="9.00", quantity=900, expiry_date=NEXT_YEAR))
         self.assertEqual(m.unit_price, Decimal("9.00"))
-        with self.assertRaises(ValidationError):  # a new past date is still refused
-            ps.update_medicine(updated_by=self.nurse.user, medicine_id=self.syrup.pk,
-                               **self.data(name="Cough syrup 100ml", expiry_date=TODAY - dt.timedelta(days=5)))
+        self.assertEqual(m.batches.values_list("quantity", "expiry_date").get(), (5, TODAY))
 
     def test_restock(self):
         m = ps.restock_medicine(restocked_by=self.nurse.user, medicine_id=self.syrup.pk, add_quantity="20",
                                 expiry_date=NEXT_YEAR)
-        self.assertEqual((m.quantity, m.expiry_date), (25, NEXT_YEAR))
+        self.assertEqual((m.quantity, m.expiry_date), (25, TODAY + dt.timedelta(days=10)))
+        self.assertEqual(list(m.batches.values_list("quantity", "expiry_date")),
+                         [(5, TODAY + dt.timedelta(days=10)), (20, NEXT_YEAR)])
         with self.assertRaises(ValidationError):
             ps.restock_medicine(restocked_by=self.nurse.user, medicine_id=self.syrup.pk, add_quantity=0)
 
-    def test_restock_of_expired_stock_needs_new_expiry(self):
-        Medicine.objects.filter(pk=self.syrup.pk).update(expiry_date=TODAY)
-        with self.assertRaises(ValidationError) as e:
-            ps.restock_medicine(restocked_by=self.nurse.user, medicine_id=self.syrup.pk, add_quantity=10)
-        self.assertIn("expiry_date", e.exception.message_dict)
+    def test_restock_requires_positive_integer_and_future_expiry(self):
+        for quantity, expiry, field in [
+            (0, NEXT_YEAR, "add_quantity"),
+            (-1, NEXT_YEAR, "add_quantity"),
+            ("1.5", NEXT_YEAR, "add_quantity"),
+            (10, None, "expiry_date"),
+            (10, TODAY, "expiry_date"),
+        ]:
+            with self.subTest(quantity=quantity, expiry=expiry), self.assertRaises(ValidationError) as e:
+                ps.restock_medicine(restocked_by=self.nurse.user, medicine_id=self.syrup.pk,
+                                    add_quantity=quantity, expiry_date=expiry)
+            self.assertIn(field, e.exception.message_dict)
+        self.assertEqual(self.syrup.batches.count(), 1)
+
+    def test_restock_keeps_expired_stock_separate(self):
+        self.syrup.batches.update(expiry_date=TODAY)
+        stock = ps.restock_medicine(restocked_by=self.nurse.user, medicine_id=self.syrup.pk,
+                                    add_quantity=10, expiry_date=NEXT_YEAR)
+        self.assertEqual((stock.quantity, stock.available_quantity, stock.expired_quantity), (15, 10, 5))
+        self.assertEqual((stock.expiry_date, stock.available_expiry), (TODAY, NEXT_YEAR))
 
     def test_admin_deletes_unused_medicine_only(self):
         with self.assertRaises(PermissionDenied):
@@ -140,21 +158,31 @@ class MedicineCrudTests(PharmacyTestCase):
 
 class ListTests(PharmacyTestCase):
     def test_badges(self):
-        self.assertEqual(ps.stock_badges(self.para), [])
-        self.assertEqual(ps.stock_badges(self.syrup), [("Low stock", "waiting"), ("Expiring soon", "missed")])
-        self.syrup.quantity, self.syrup.expiry_date = 0, TODAY
-        self.assertEqual(ps.stock_badges(self.syrup), [("Out of stock", "out"), ("Expired", "out")])
+        def badges(medicine):
+            return ps.stock_badges(Medicine.objects.with_inventory().get(pk=medicine.pk))
+
+        self.assertEqual(badges(self.para), [])
+        self.assertEqual(badges(self.syrup), [("Low stock", "waiting"), ("Expiring soon", "missed")])
+        self.syrup.batches.create(quantity=6, expiry_date=TODAY)
+        self.assertEqual(badges(self.syrup),
+                         [("Low stock", "waiting"), ("Expired", "out"), ("Expiring soon", "missed")])
+        self.assertEqual(ps.filter_counts()["expired"], 1)
+        self.syrup.batches.filter(expiry_date__gt=TODAY).update(quantity=0)
+        self.assertEqual(badges(self.syrup), [("Out of stock", "out"), ("Expired", "out")])
+        self.assertEqual(ps.filter_counts()["expiring"], 0)
 
     def test_filters_search_and_counts(self):
-        Medicine.objects.create(name="Amoxicillin 250mg", category="Antibiotic", unit="capsules",
-                                unit_price=Decimal("1"), quantity=0, expiry_date=NEXT_YEAR)
+        medicine = Medicine.objects.create(
+            name="Amoxicillin 250mg", category="Antibiotic", unit="capsules",
+            unit_price=Decimal("1"),
+        )
         names = lambda **kw: [m.name for m in ps.list_medicines(viewed_by=self.doc.user, **kw)]
         self.assertEqual(names(status="low"), ["Amoxicillin 250mg", "Cough syrup 100ml"])
         self.assertEqual(names(status="out"), ["Amoxicillin 250mg"])
         self.assertEqual(names(status="expiring"), ["Cough syrup 100ml"])
         self.assertEqual(names(query="analg"), ["Paracetamol 500mg"])
         self.assertEqual(names(category="antibiotic"), ["Amoxicillin 250mg"])
-        self.assertEqual(ps.filter_counts(), {"all": 3, "low": 2, "expiring": 1, "out": 1})
+        self.assertEqual(ps.filter_counts(), {"all": 3, "low": 2, "expiring": 1, "expired": 0, "out": 1})
 
     def test_patients_cannot_view(self):
         patient = User.objects.create_user(username="p@x.my", email="p@x.my", password="x", role="PATIENT")
@@ -168,13 +196,40 @@ class DispenseTests(PharmacyTestCase):
         self.assertEqual(list(ps.pending_dispense()), [c])
         ps.dispense_items(dispensed_by=self.nurse.user, consultation_id=c.pk,
                           medicine_ids=[self.para.pk, self.syrup.pk])
-        self.para.refresh_from_db()
-        self.syrup.refresh_from_db()
-        self.assertEqual((self.para.quantity, self.syrup.quantity), (80, 4))
+        stock = Medicine.objects.with_inventory().in_bulk([self.para.pk, self.syrup.pk])
+        self.assertEqual((stock[self.para.pk].quantity, stock[self.syrup.pk].quantity), (80, 4))
         item = PrescriptionItem.objects.get(consultation=c, medicine=self.para)
         self.assertTrue(item.dispensed)
         self.assertEqual((item.dispensed_by, item.dispensed_at), (self.nurse, timezone.now()))
         self.assertEqual(list(ps.pending_dispense()), [])
+
+    def test_fefo_spans_batches_and_advances_earliest_expiry(self):
+        soon = TODAY + dt.timedelta(days=1)
+        self.para.batches.create(quantity=3, expiry_date=soon)
+        self.para.batches.create(quantity=2, expiry_date=soon)
+        c = self.visit([(self.para, 4)])
+
+        ps.dispense_items(dispensed_by=self.nurse.user, consultation_id=c.pk, medicine_ids=[self.para.pk])
+
+        self.assertEqual(list(self.para.batches.values_list("quantity", flat=True)), [0, 1, 100])
+        self.assertEqual(Medicine.objects.with_inventory().get(pk=self.para.pk).expiry_date, soon)
+
+        c = self.visit([(self.para, 2)])
+        ps.dispense_items(dispensed_by=self.nurse.user, consultation_id=c.pk, medicine_ids=[self.para.pk])
+
+        self.assertEqual(list(self.para.batches.values_list("quantity", flat=True)), [0, 0, 99])
+        self.assertEqual(Medicine.objects.with_inventory().get(pk=self.para.pk).expiry_date, NEXT_YEAR)
+
+    def test_fefo_leaves_expired_stock_untouched(self):
+        self.syrup.batches.create(quantity=30, expiry_date=TODAY)
+        c = self.visit([(self.syrup, 6)])
+        with self.assertRaisesMessage(ValidationError, "need 6, have 5"):
+            ps.dispense_items(dispensed_by=self.nurse.user, consultation_id=c.pk,
+                              medicine_ids=[self.syrup.pk])
+        c = self.visit([(self.syrup, 5)])
+        ps.dispense_items(dispensed_by=self.nurse.user, consultation_id=c.pk, medicine_ids=[self.syrup.pk])
+        m = Medicine.objects.with_inventory().get(pk=self.syrup.pk)
+        self.assertEqual((m.quantity, m.available_quantity, m.expired_quantity), (30, 0, 30))
 
     def test_partial_dispense_then_rest(self):
         c = self.visit([(self.para, 20), (self.syrup, 1)])
@@ -186,18 +241,17 @@ class DispenseTests(PharmacyTestCase):
 
     def test_not_enough_stock_changes_nothing(self):
         c = self.visit([(self.para, 20), (self.syrup, 5)])
-        Medicine.objects.filter(pk=self.syrup.pk).update(quantity=3)
+        self.syrup.batches.update(quantity=3)
         with self.assertRaises(ValidationError) as e:
             ps.dispense_items(dispensed_by=self.nurse.user, consultation_id=c.pk,
                               medicine_ids=[self.para.pk, self.syrup.pk])
         self.assertEqual(e.exception.messages, ["Not enough stock for Cough syrup 100ml (need 5, have 3)."])
-        self.para.refresh_from_db()
-        self.assertEqual(self.para.quantity, 100)  # all or nothing
+        self.assertEqual(self.para.batches.get().quantity, 100)  # all or nothing
         self.assertFalse(PrescriptionItem.objects.filter(dispensed=True).exists())
 
     def test_expired_medicine_cannot_be_dispensed(self):
         c = self.visit([(self.syrup, 1)])
-        Medicine.objects.filter(pk=self.syrup.pk).update(expiry_date=TODAY)
+        self.syrup.batches.update(expiry_date=TODAY)
         with self.assertRaises(ValidationError) as e:
             ps.dispense_items(dispensed_by=self.nurse.user, consultation_id=c.pk, medicine_ids=[self.syrup.pk])
         self.assertIn("expired", e.exception.messages[0])
@@ -269,9 +323,8 @@ class RestockPageTests(PharmacyTestCase):
         self.client.force_login(self.nurse.user)
         url = f"/pharmacy/{self.syrup.pk}/restock/"
         self.assertContains(self.client.get(url), "5 bottles")
-        self.assertRedirects(self.client.post(url, {"add_quantity": "30", "expiry_date": ""}), "/pharmacy/")
-        self.syrup.refresh_from_db()
-        self.assertEqual(self.syrup.quantity, 35)
+        self.assertRedirects(self.client.post(url, {"add_quantity": "30", "expiry_date": NEXT_YEAR.isoformat()}), "/pharmacy/")
+        self.assertEqual(Medicine.objects.with_inventory().get(pk=self.syrup.pk).quantity, 35)
         page = self.client.post(url, {"add_quantity": "0", "expiry_date": TODAY.isoformat()})
         self.assertContains(page, "Enter how many to add")
         self.assertContains(page, "Expiry date must be in the future.")
@@ -311,7 +364,7 @@ class DispensePageTests(PharmacyTestCase):
 
     def test_not_enough_stock_is_shown(self):
         c = self.visit([(self.syrup, 2)])
-        Medicine.objects.filter(pk=self.syrup.pk).update(quantity=1)
+        self.syrup.batches.update(quantity=1)
         self.client.force_login(self.nurse.user)
         page = self.client.get(f"/pharmacy/dispense/{c.pk}/")
         self.assertContains(page, "Not enough stock for Cough syrup 100ml (need 2, have 1).")

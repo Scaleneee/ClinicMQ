@@ -44,8 +44,8 @@
     <table class="cmq-table">
       <thead>
         <tr>
-          <th>Name</th><th>Category</th><th class="text-end">Price</th><th class="text-end">Stock</th>
-          <th>Expiry</th><th></th>
+          <th>Name</th><th>Category</th><th class="text-end">Price</th><th class="text-end">Available</th>
+          <th>Earliest expiry</th><th></th>
           {% if is_nurse or is_admin %}<th class="text-end">Actions</th>{% endif %}
         </tr>
       </thead>
@@ -55,8 +55,8 @@
             <td>{{ m.name }}</td>
             <td>{{ m.category }}</td>
             <td class="text-end text-nowrap">RM {{ m.unit_price|floatformat:2 }}<div class="cmq-muted" style="font-size:14px">per {{ m.unit }}</div></td>
-            <td class="text-end text-nowrap">{{ m.quantity }} {{ m.unit }}<div class="cmq-muted" style="font-size:14px">reorder at {{ m.reorder_level }}</div></td>
-            <td class="text-nowrap">{{ m.expiry_date|date:"j M Y" }}</td>
+            <td class="text-end text-nowrap">{{ m.available_quantity }} {{ m.unit }}{% if m.expired_quantity %}<div class="cmq-muted" style="font-size:14px">{{ m.expired_quantity }} expired</div>{% endif %}<div class="cmq-muted" style="font-size:14px">reorder at {{ m.reorder_level }}</div></td>
+            <td class="text-nowrap">{{ m.expiry_date|date:"j M Y"|default:"–" }}</td>
             <td>
               <div class="d-flex flex-wrap gap-1">
                 {% for label, style in m.badges %}

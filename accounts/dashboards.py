@@ -6,7 +6,6 @@ They only read data from the other modules (queue, medicine, billing); every
 change still happens on that module's own pages.
 """
 
-import datetime as dt
 from decimal import Decimal
 
 from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
@@ -15,44 +14,30 @@ from django.utils import timezone
 
 from billing.models import Bill, BillItem
 from pharmacy.models import Medicine
+from pharmacy.services import soon_date, stock_badges
 from queueing import services as q
 from queueing.models import QueueTicket
 
 from . import services as acc
 
-EXPIRING_DAYS = 30  # "expiring soon" = expires within this many days
-
-
-# ---------------------------------------------------------------------------
-# Shared numbers
-# ---------------------------------------------------------------------------
 def stock_alerts(limit=None):
-    """Active medicines that need attention: out of stock, low stock or expiring soon.
-
-    Each medicine gets .alert ("Out of stock" / "Low stock" / "Expiring soon") and
-    .alert_style (badge style), most urgent first.
-    """
     today = timezone.localdate()
-    soon = today + dt.timedelta(days=EXPIRING_DAYS)
-    meds = Medicine.objects.filter(is_active=True).filter(
-        Q(quantity__lte=F("reorder_level")) | Q(expiry_date__lte=soon)
+    meds = Medicine.objects.filter(is_active=True).with_inventory(today).filter(
+        Q(available_quantity__lte=F("reorder_level"))
+        | Q(available_expiry__lte=soon_date(today))
+        | Q(expired_quantity__gt=0)
     )
-    alerts = []
-    for m in meds:
-        if m.quantity == 0:
-            m.alert, m.alert_style, rank = "Out of stock", "out", 0
-        elif m.expiry_date <= soon:
-            m.alert, m.alert_style, rank = "Expiring soon", "missed", 1
-        else:
-            m.alert, m.alert_style, rank = "Low stock", "waiting", 2
-        alerts.append((rank, m.quantity, m.name, m))
-    alerts.sort(key=lambda a: a[:3])
-    result = [a[3] for a in alerts]
+    priorities = {"Expired": 0, "Out of stock": 1, "Expiring soon": 2, "Low stock": 3}
+    for medicine in meds:
+        medicine.badges = sorted(stock_badges(medicine, today), key=lambda badge: priorities[badge[0]])
+    result = sorted(meds, key=lambda m: (priorities[m.badges[0][0]], m.available_quantity, m.name))
     return result[:limit] if limit else result
 
 
 def low_stock_count():
-    return Medicine.objects.filter(is_active=True, quantity__lte=F("reorder_level")).count()
+    return Medicine.objects.filter(is_active=True).with_inventory().filter(
+        available_quantity__lte=F("reorder_level")
+    ).count()
 
 
 def to_dispense_count():

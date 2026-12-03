@@ -16,7 +16,7 @@
       <div class="cmq-auth-icon is-danger"><i class="bi bi-trash"></i></div>
       <h1 class="cmq-auth-title mb-2">Delete {{ medicine.name }}?</h1>
       <p class="cmq-muted mb-4">
-        {{ medicine.category }} · {{ medicine.quantity }} {{ medicine.unit }} in stock.
+        {{ medicine.category }} · {{ medicine.available_quantity }} {{ medicine.unit }} available{% if medicine.expired_quantity %} · {{ medicine.expired_quantity }} expired{% endif %}.
         It will be removed from the inventory. This can't be undone.
       </p>
       <form method="post" class="d-flex gap-2 justify-content-center">

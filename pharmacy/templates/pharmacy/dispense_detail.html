@@ -54,7 +54,7 @@
               </td>
               <td>{{ i.dosage }}</td>
               <td class="text-end text-nowrap">{{ i.quantity }} {{ i.medicine.unit }}</td>
-              <td class="text-end text-nowrap">{% if i.dispensed %}–{% else %}{{ i.medicine.quantity }} {{ i.medicine.unit }}{% endif %}</td>
+              <td class="text-end text-nowrap">{% if i.dispensed %}–{% else %}{{ i.medicine.available_quantity }} {{ i.medicine.unit }}{% endif %}</td>
             </tr>
           {% empty %}
             <tr><td colspan="5" class="cmq-empty-row"><i class="bi bi-capsule"></i>No medicines were prescribed.</td></tr>

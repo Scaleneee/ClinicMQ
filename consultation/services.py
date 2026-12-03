@@ -74,24 +74,22 @@ def mc_end_date(mc):
     return mc.start_date + dt.timedelta(days=mc.days - 1)
 
 
-def medicine_problem(medicine, today=None):
+def medicine_problem(medicine):
     """Why a medicine can't be prescribed now, or None."""
-    today = today or timezone.localdate()
     if not medicine.is_active:
         return "no longer stocked"
-    if medicine.expiry_date <= today:
+    if not medicine.available_quantity and medicine.expired_quantity:
         return "expired"
-    if medicine.quantity <= 0:
+    if medicine.available_quantity == 0:
         return "out of stock"
     return None
 
 
 def prescribable_medicines():
     """All active medicines by name, each with .problem (None if it can be prescribed)."""
-    today = timezone.localdate()
-    meds = list(Medicine.objects.filter(is_active=True).order_by("name"))
+    meds = list(Medicine.objects.filter(is_active=True).with_inventory().order_by("name"))
     for m in meds:
-        m.problem = medicine_problem(m, today)
+        m.problem = medicine_problem(m)
     return meds
 
 
@@ -130,7 +128,7 @@ def _clean_items(items, *, locked=None):
     """
     locked = locked or {}
     errors, cleaned, warnings, seen = [], [], [], set()
-    medicines = Medicine.objects.in_bulk([i.get("medicine") for i in items if i.get("medicine")])
+    medicines = Medicine.objects.with_inventory().in_bulk([i.get("medicine") for i in items if i.get("medicine")])
     for n, item in enumerate(items, start=1):
         med = medicines.get(int(item["medicine"])) if str(item.get("medicine") or "").isdigit() else None
         dosage = " ".join((item.get("dosage") or "").split())
@@ -159,8 +157,8 @@ def _clean_items(items, *, locked=None):
             errors.append(f"Row {n}: dosage must be at most 100 characters.")
         if qty <= 0:
             errors.append(f"Row {n}: quantity for {med.name} must be more than 0.")
-        elif not problem and qty > med.quantity:
-            warnings.append(f"Only {med.quantity} {med.unit} of {med.name} in stock (prescribed {qty}). "
+        elif not problem and qty > med.available_quantity:
+            warnings.append(f"Only {med.available_quantity} {med.unit} of {med.name} in stock (prescribed {qty}). "
                             "The pharmacy may need to restock before dispensing.")
         cleaned.append({"medicine": med, "dosage": dosage, "quantity": qty})
     missing = set(locked) - seen

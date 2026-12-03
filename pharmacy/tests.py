@@ -94,6 +94,16 @@ class MedicineCrudTests(PharmacyTestCase):
                          {"name", "unit_price", "quantity", "reorder_level", "expiry_date", "category", "unit"})
         self.assertIn("already in the inventory", e.exception.message_dict["name"][0])
 
+    def test_name_must_start_with_a_letter(self):
+        for bad in ("500mg Paracetamol", "-Panadol", "(Syrup) Bromhexine", "Ä Cream"):
+            with self.assertRaises(ValidationError) as e:
+                ps.create_medicine(created_by=self.nurse.user, **self.data(name=bad))
+            self.assertIn("must start with a letter", e.exception.message_dict["name"][0])
+        with self.assertRaises(ValidationError) as e:                       # editing too
+            ps.update_medicine(updated_by=self.nurse.user, medicine_id=self.para.pk, **self.data(name="1 Para"))
+        self.assertIn("must start with a letter", e.exception.message_dict["name"][0])
+        ps.create_medicine(created_by=self.nurse.user, **self.data(name="  loratadine 10mg"))  # lower case is fine
+
     def test_edit_keeps_own_name_and_old_expiry(self):
         Medicine.objects.filter(pk=self.syrup.pk).update(expiry_date=TODAY - dt.timedelta(days=1))
         self.syrup.refresh_from_db()
@@ -245,6 +255,9 @@ class MedicineFormPageTests(PharmacyTestCase):
         page = self.post("/pharmacy/new/", name="paracetamol 500MG", unit_price="0")
         self.assertContains(page, "is already in the inventory")
         self.assertContains(page, "Unit price must be more than RM 0.")
+        page = self.post("/pharmacy/new/", name="123 Panadol")
+        self.assertContains(page, "Invalid name: it must start with a letter (A-Z)")
+        self.assertFalse(Medicine.objects.filter(name="123 Panadol").exists())
 
     def test_doctor_cannot_add(self):
         self.client.force_login(self.doc.user)

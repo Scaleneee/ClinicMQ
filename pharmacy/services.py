@@ -4,7 +4,7 @@ Business logic for the Medicine Inventory module (DESC.md, Module 5). Views call
 
 Rules:
   - Only nurses add, edit, restock and dispense; only admins delete; all staff can view
-  - Unique name (ignoring case), unit price > 0, quantity >= 0, reorder level >= 0,
+  - Name starts with a letter (A-Z) and is unique (ignoring case), unit price > 0, quantity >= 0, reorder level >= 0,
     expiry date in the future
   - Restock adds to the stock; the new expiry date is optional, but needed once the stock has expired
   - A medicine that was ever prescribed can't be deleted (its history must stay)
@@ -138,6 +138,8 @@ def _clean(data, *, medicine=None):
         errors["name"] = "Name is required."
     elif len(name) > 100:
         errors["name"] = "Name must be at most 100 characters."
+    elif not ("A" <= name[0].upper() <= "Z"):
+        errors["name"] = "Invalid name: it must start with a letter (A-Z), e.g. Paracetamol 500mg."
     else:
         same = Medicine.objects.filter(name__iexact=name)
         if medicine is not None:

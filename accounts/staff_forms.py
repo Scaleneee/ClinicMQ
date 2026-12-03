@@ -1,48 +1,155 @@
 """Forms for the Staff & Schedule screens. Formats are checked here; the rules
 (unique email, one doctor per session, ...) are checked by accounts/services.py."""
 
-from django import forms
+import re
 
+from django import forms
+from django.core.exceptions import ValidationError
 from .models import Session
 
 ROLE_CHOICES = [("", "Select"), ("DOCTOR", "Doctor"), ("NURSE", "Nurse"), ("ADMIN", "Admin")]
 
 
+
 class StaffForm(forms.Form):
-    full_name = forms.CharField(label="Full name", max_length=100,
-                                help_text='Without "Dr." – it is added for doctors.')
-    email = forms.EmailField(label="Email", max_length=254, help_text="They log in with this email.")
-    role = forms.ChoiceField(label="Role", choices=ROLE_CHOICES)
+    full_name = forms.CharField(
+        label="Full name",
+        max_length=100,
+        error_messages={
+            "required": "Please enter the staff member's full name.",
+            "max_length": "Full name must not exceed 100 characters.",
+        },
+    )
+
+    email = forms.EmailField(
+        label="Email",
+        max_length=254,
+        help_text="Enter a valid email address (e.g. name@example.com).",
+        error_messages={
+            "required": "Please enter an email address.",
+            "invalid": "Please enter a valid email address (e.g. name@example.com).",
+            "max_length": "Email address must not exceed 254 characters.",
+        },
+    )
+
+    role = forms.ChoiceField(
+        label="Role",
+        choices=ROLE_CHOICES,
+        error_messages={
+            "required": "Please select a staff role.",
+            "invalid_choice": "Please select a valid staff role.",
+        },
+    )
+
     phone = forms.CharField(
-        label="Phone", max_length=20, help_text="Format: 012-3456789 (dash optional)",
-        widget=forms.TextInput(attrs={"placeholder": "012-3456789", "inputmode": "tel"}),
+        label="Phone",
+        max_length=20,
+        help_text=(
+            "Enter a valid number starting with 01. (e.g. 012-3456789 or 0123456789)"
+        ),
+        widget=forms.TextInput(attrs={
+            "placeholder": "012-3456789",
+            "inputmode": "tel",
+        }),
+        error_messages={
+            "required": "Please enter a phone number.",
+            "max_length": "Please enter a valid phone number.",
+        },
     )
-    specialty = forms.CharField(label="Specialty", max_length=100, required=False,
-                                widget=forms.TextInput(attrs={"placeholder": "e.g. General practice"}))
+
+    specialty = forms.CharField(
+        label="Specialty",
+        max_length=100,
+        required=False,
+        widget=forms.TextInput(attrs={
+            "placeholder": "e.g. General practice",
+        }),
+        error_messages={
+            "max_length": "Specialty must not exceed 100 characters.",
+        },
+    )
+
     password1 = forms.CharField(
-        label="Temporary password", strip=False,
-        help_text="Give it to them; they can change it with Forgot password.",
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        label="Temporary password",
+        strip=False,
+        help_text=(
+            "Password must contain at least 8 characters." 
+            "Please share it securely with the designated staff member."
+        ),
+        widget=forms.PasswordInput(attrs={
+            "autocomplete": "new-password",
+        }),
+        error_messages={
+            "required": "Please enter a temporary password.",
+        },
     )
+
     password2 = forms.CharField(
-        label="Confirm password", strip=False,
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        label="Confirm password",
+        strip=False,
+        widget=forms.PasswordInput(attrs={
+            "autocomplete": "new-password",
+        }),
+        error_messages={
+            "required": "Please confirm the temporary password.",
+        },
     )
 
     def __init__(self, *args, editing=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.editing = editing
-        if editing:  # passwords aren't changed here
+
+        if editing:
             del self.fields["password1"]
             del self.fields["password2"]
 
+    def clean_full_name(self):
+        full_name = self.cleaned_data["full_name"]
+
+        if not re.fullmatch(r"[A-Za-z ]+", full_name):
+            raise ValidationError(
+                "Full name must contain English letters and spaces only."
+            )
+
+        return " ".join(full_name.split())
+
+    def clean_phone(self):
+        phone = self.cleaned_data["phone"]
+
+        if not re.fullmatch(r"[0-9-]+", phone):
+            raise ValidationError(
+                "Phone number must contain digits and an optional dash only."
+            )
+
+        digits = phone.replace("-", "")
+
+        if not re.fullmatch(r"01[0-9]{8,9}", digits):
+            raise ValidationError(
+                "Phone number must contain 10 or 11 digits and start with 01."
+            )
+
+        if not re.fullmatch(r"01[0-9]-?[0-9]{7,8}", phone):
+            raise ValidationError(
+                "Please enter a valid phone number (e.g. 012-3456789)."
+            )
+
+        return phone
+
     def clean(self):
         cleaned = super().clean()
+
         if not self.editing:
-            p1, p2 = cleaned.get("password1"), cleaned.get("password2")
+            p1 = cleaned.get("password1")
+            p2 = cleaned.get("password2")
+
             if p1 and p2 and p1 != p2:
-                self.add_error("password2", "The two passwords do not match.")
+                self.add_error(
+                    "password2",
+                    "Passwords do not match."
+                )
+
         return cleaned
+
 
 
 class ShiftForm(forms.Form):

@@ -391,21 +391,13 @@ class DashboardTestCase(StaffTestCase):
         q.complete_ticket(completed_by=self.doc.user, ticket_id=done.pk)
         c = Consultation.objects.create(ticket=done, doctor=self.doc, symptoms="Fever", diagnosis="Viral fever",
                                         consult_fee=Decimal("30"))
-        self.para = Medicine.objects.create(
-            name="Paracetamol 500mg", category="Analgesic", unit="tablets",
-            unit_price=Decimal("0.50"), reorder_level=10,
-        )
-        self.para.batches.create(quantity=8, expiry_date=TODAY + dt.timedelta(days=365))
-        medicine = Medicine.objects.create(
-            name="Cough syrup 100ml", category="Cough", unit="bottles",
-            unit_price=Decimal("8"),
-        )
-        medicine.batches.create(quantity=40, expiry_date=TODAY + dt.timedelta(days=10))
-        medicine = Medicine.objects.create(
-            name="Loratadine 10mg", category="Antihistamine", unit="tablets",
-            unit_price=Decimal("1"),
-        )
-        medicine.batches.create(quantity=200, expiry_date=TODAY + dt.timedelta(days=365))
+        self.para = Medicine.objects.create(name="Paracetamol 500mg", category="Analgesic", unit="tablets",
+                                            unit_price=Decimal("0.50"), quantity=8, reorder_level=10,
+                                            expiry_date=TODAY + dt.timedelta(days=365))
+        Medicine.objects.create(name="Cough syrup 100ml", category="Cough", unit="bottles", unit_price=Decimal("8"),
+                                quantity=40, expiry_date=TODAY + dt.timedelta(days=10))
+        Medicine.objects.create(name="Loratadine 10mg", category="Antihistamine", unit="tablets",
+                                unit_price=Decimal("1"), quantity=200, expiry_date=TODAY + dt.timedelta(days=365))
         PrescriptionItem.objects.create(consultation=c, medicine=self.para, dosage="2 tabs", quantity=6)
         self.bill = Bill.objects.create(bill_no="B-20261104-001", consultation=c, created_by=self.nurse)
         BillItem.objects.create(bill=self.bill, item_type="CONSULTATION", description="Consultation",

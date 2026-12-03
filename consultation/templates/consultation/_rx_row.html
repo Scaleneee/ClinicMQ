@@ -26,10 +26,10 @@
         <select name="medicine" class="rx-med" aria-label="Medicine">
           <option value="">Select medicine</option>
           {% for m in medicines %}
-            <option value="{{ m.pk }}" data-price="{{ m.unit_price }}" data-stock="{{ m.available_quantity }}" data-unit="{{ m.unit }}"
+            <option value="{{ m.pk }}" data-price="{{ m.unit_price }}" data-stock="{{ m.quantity }}" data-unit="{{ m.unit }}"
                     {% if m.problem and m.pk|stringformat:"s" != med_id %}disabled{% endif %}
                     {% if m.pk|stringformat:"s" == med_id %}selected{% endif %}>
-              {{ m.name }}{% if m.problem %} ({{ m.problem }}){% else %} · {{ m.available_quantity }} {{ m.unit }}{% endif %}
+              {{ m.name }}{% if m.problem %} ({{ m.problem }}){% else %} · {{ m.quantity }} {{ m.unit }}{% endif %}
             </option>
           {% endfor %}
         </select>

@@ -30,10 +30,8 @@
       <div class="col-md-6">{% include "_field.html" with field=form.category %}</div>
       <div class="col-md-6">{% include "_field.html" with field=form.unit %}</div>
       <div class="col-md-6">{% include "_field.html" with field=form.unit_price %}</div>
-      {% if not medicine %}
-        <div class="col-md-6">{% include "_field.html" with field=form.expiry_date %}</div>
-        <div class="col-md-6">{% include "_field.html" with field=form.quantity %}</div>
-      {% endif %}
+      <div class="col-md-6">{% include "_field.html" with field=form.expiry_date %}</div>
+      <div class="col-md-6">{% include "_field.html" with field=form.quantity %}</div>
       <div class="col-md-6">{% include "_field.html" with field=form.reorder_level %}</div>
     </div>
     <datalist id="category-list">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>

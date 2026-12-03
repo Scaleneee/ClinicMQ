@@ -67,7 +67,7 @@ class StaffForm(forms.Form):
         max_length=100,
         required=False,
         widget=forms.TextInput(attrs={
-            "placeholder": "e.g. General practice",
+            "placeholder": "e.g. General Practitioner",
         }),
         error_messages={
             "max_length": "Specialty must not exceed 100 characters.",

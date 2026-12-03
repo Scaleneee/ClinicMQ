@@ -106,7 +106,7 @@ class CreateBillTests(BillingTestCase):
         bill = self.bill(items=[(self.para, 10)])
         self.assertTrue(cs.is_billed(bill.consultation))
         with self.assertRaises(ValidationError):
-            cs.delete_consultation(deleted_by=self.admin.user, consultation_id=bill.consultation_id)
+            cs.delete_consultation(deleted_by=self.doc.user, consultation_id=bill.consultation_id)
 
 
 class PaymentTests(BillingTestCase):

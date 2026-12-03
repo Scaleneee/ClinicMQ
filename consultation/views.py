@@ -70,7 +70,7 @@ def consultation_detail(request, pk):
         "bill": _bill_of(c),
         "has_waiting": any(not i.dispensed for i in items),
         "can_edit": is_author,
-        "can_delete": (is_author or request.user.role == "ADMIN") and cs.can_delete(c),
+        "can_delete": is_author and cs.can_delete(c),
     })
 
 
@@ -195,9 +195,9 @@ def consultation_edit(request, pk):
 
 
 # ---------------------------------------------------------------------------
-# Delete (the doctor who wrote it, or an admin) - blocked once billed or dispensed
+# Delete (only the doctor who wrote it) - blocked once billed or dispensed
 # ---------------------------------------------------------------------------
-@role_required("DOCTOR", "ADMIN")
+@role_required("DOCTOR")
 def consultation_delete(request, pk):
     c = get_object_or_404(Consultation.objects.select_related("ticket__patient", "doctor"), pk=pk)
     if request.method == "POST":
@@ -212,8 +212,8 @@ def consultation_delete(request, pk):
         blocked = "This consultation has been billed and can't be deleted."
     elif cs.has_dispensed(c):
         blocked = "Medicines from this consultation were already dispensed, so it can't be deleted."
-    elif request.user.role == "DOCTOR" and c.doctor.user_id != request.user.id:
-        blocked = "Only the doctor who wrote it, or an admin, can delete a consultation."
+    elif c.doctor.user_id != request.user.id:
+        blocked = "Only the doctor who wrote it can delete a consultation."
     return render(request, "consultation/consultation_confirm_delete.html", {
         "c": c, "mc": cs.get_mc(c), "blocked": blocked,
     })

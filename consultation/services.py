@@ -11,7 +11,7 @@ Rules (DESC.md, Module 4):
   - Medical certificate (MC): days 1–7, a reason, numbered MC-YYYYMMDD-NNN
   - Only the doctor who wrote it can edit it; once billed, fee and medicines are locked;
     dispensed items can't be changed
-  - Delete only if not billed and nothing dispensed (the doctor who wrote it, or an admin)
+  - Delete only if not billed and nothing dispensed (only the doctor who wrote it; admins can view only)
 
 Errors: ValidationError (message for the user) and PermissionDenied (wrong role).
 """
@@ -315,8 +315,8 @@ def delete_consultation(*, deleted_by, consultation_id):
         raise ValidationError("Consultation not found.")
     is_author = (deleted_by.is_authenticated and deleted_by.role == "DOCTOR"
                  and consultation.doctor.user_id == deleted_by.id)
-    if not (is_author or (deleted_by.is_authenticated and deleted_by.role == "ADMIN")):
-        raise PermissionDenied("Only the doctor who wrote it, or an admin, can delete a consultation.")
+    if not is_author:
+        raise PermissionDenied("Only the doctor who wrote it can delete a consultation.")
     if is_billed(consultation):
         raise ValidationError("This consultation has been billed and can't be deleted.")
     if has_dispensed(consultation):

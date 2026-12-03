@@ -163,12 +163,13 @@ class UpdateDeleteTests(ConsultationTestCase):
         with self.assertRaisesMessage(ValidationError, "already dispensed and can't be removed"):
             self.update(c, items=[])
         with self.assertRaisesMessage(ValidationError, "already dispensed"):
-            cs.delete_consultation(deleted_by=self.admin.user, consultation_id=c.pk)
+            cs.delete_consultation(deleted_by=self.doc.user, consultation_id=c.pk)
 
-    def test_delete_by_author_or_admin(self):
+    def test_only_the_author_can_delete(self):
         c, _ = self.create(mc={"start_date": TODAY, "days": 1, "reason": "Fever"})
-        with self.assertRaises(PermissionDenied):
-            cs.delete_consultation(deleted_by=self.nurse.user, consultation_id=c.pk)
+        for user in (self.nurse.user, self.admin.user):          # admins can view only
+            with self.assertRaises(PermissionDenied):
+                cs.delete_consultation(deleted_by=user, consultation_id=c.pk)
         cs.delete_consultation(deleted_by=self.doc.user, consultation_id=c.pk)
         self.assertFalse(Consultation.objects.exists())
         self.assertFalse(MedicalCertificate.objects.exists())
@@ -295,7 +296,7 @@ class DeleteScreenTests(ConsultationTestCase):
         self.client.force_login(self.doc2.user)
         self.assertContains(self.client.get(reverse("consultation:delete", args=[c.pk])), "Only the doctor who wrote it")
         Bill.objects.create(bill_no="B-1", consultation=c, created_by=self.nurse)
-        self.client.force_login(self.admin.user)
+        self.client.force_login(self.doc.user)
         self.assertContains(self.client.get(reverse("consultation:delete", args=[c.pk])), "has been billed")
         page = self.client.post(reverse("consultation:delete", args=[c.pk]), follow=True)
         self.assertContains(page, "billed and can&#x27;t be deleted")
@@ -305,6 +306,19 @@ class DeleteScreenTests(ConsultationTestCase):
         c, _ = self.create()
         self.client.force_login(self.nurse.user)
         self.assertEqual(self.client.get(reverse("consultation:delete", args=[c.pk])).status_code, 403)
+
+    def test_admin_can_view_but_not_delete(self):
+        c, _ = self.create()
+        self.client.force_login(self.admin.user)
+        self.assertContains(self.client.get(reverse("consultation:list")),
+                            f'href="{reverse("consultation:list")}"')            # in the admin's menu
+        page = self.client.get(reverse("consultation:detail", args=[c.pk]))
+        self.assertContains(page, "Fever and cough, 2 days")
+        self.assertNotContains(page, reverse("consultation:delete", args=[c.pk]))  # no Delete button
+        self.assertNotContains(page, reverse("consultation:edit", args=[c.pk]))    # no Edit button
+        self.assertEqual(self.client.get(reverse("consultation:delete", args=[c.pk])).status_code, 403)
+        self.assertEqual(self.client.post(reverse("consultation:delete", args=[c.pk])).status_code, 403)
+        self.assertTrue(Consultation.objects.exists())
 
 
 class McPdfTests(ConsultationTestCase):

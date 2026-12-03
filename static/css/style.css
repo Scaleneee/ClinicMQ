@@ -71,7 +71,7 @@ h1, h2, h3, h4, h5, h6,
 
 /* ---------- Wordmark ---------- */
 .cmq-wordmark {
-  font-family: var(--cmq-font);
+  font-family: "Times New Roman", Times, Georgia, serif;  /* the logo keeps the original serif */
   font-size: 24px;
   color: var(--cmq-ink);
   text-decoration: none;

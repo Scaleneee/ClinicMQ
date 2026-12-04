@@ -555,3 +555,8 @@ class StaffFieldsMigrationTests(TransactionTestCase):
         executor = MigrationExecutor(connection)  # back to the latest schema for the other tests
         executor.loader.build_graph()
         executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+class IcAutofillTests(TestCase):
+    def test_register_page_loads_the_ic_autofill(self):
+        self.assertContains(self.client.get("/accounts/register/"), "js/ic_autofill.js")

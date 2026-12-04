@@ -13,7 +13,7 @@ from datetime import date, timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import Max, Q
@@ -334,6 +334,14 @@ def link_patient_to_user(*, user, ic_no: str, date_of_birth) -> Patient:
 # ---------------------------------------------------------------------------
 # Patient signs up online (User + Patient in one transaction)
 # ---------------------------------------------------------------------------
+def _matches_record(patient, *, phone, date_of_birth) -> bool:
+    """True if the phone (digits only, so 0123456789 = 012-3456789) and date of birth match the record."""
+    def digits(value):
+        return re.sub(r"\D", "", value or "")
+    return digits(phone) == digits(patient.phone) and date_of_birth == patient.date_of_birth
+
+
+
 @transaction.atomic
 def register_patient_account(*, username, email, password, ic_no, full_name,
                              gender, date_of_birth, phone, address=None):
@@ -341,7 +349,9 @@ def register_patient_account(*, username, email, password, ic_no, full_name,
     Create a PATIENT login account and its Patient record.
 
     - New IC            -> create User + new Patient
-    - IC of a walk-in   -> create User + link the existing Patient (DOB must match)
+    - IC of a walk-in   -> create User + link the existing Patient
+                           (phone and date of birth must match the record, else
+                           "Details do not match our patient record.")
     - IC already linked -> error
 
     Returns (user, patient). If anything fails, nothing is saved.
@@ -368,6 +378,11 @@ def register_patient_account(*, username, email, password, ic_no, full_name,
     existing = Patient.objects.select_for_update().filter(ic_no=ic_no).first()
     if existing and existing.user_id is not None:
         errors["ic_no"] = "This IC already has an online account. Please log in instead."
+    elif existing and not _matches_record(existing, phone=phone, date_of_birth=date_of_birth):
+        # Walk-in record: the phone and date of birth must be the ones the clinic has on file,
+        # so nobody can claim someone else's record with only their IC.
+        errors[NON_FIELD_ERRORS] = ("Details do not match our patient record. "
+                                    "Check your IC number, date of birth and phone number.")
 
     if errors:
         raise ValidationError(errors)

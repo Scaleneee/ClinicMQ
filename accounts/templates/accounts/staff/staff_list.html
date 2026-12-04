@@ -6,8 +6,8 @@
   <div class="cmq-page-header">
     <div>
       <p class="cmq-eyebrow">{% now "l, j F Y" %}</p>
-      <h1 class="cmq-title">Staff</h1>
-      <p class="cmq-subtitle">Doctors, nurses and admins who work at the clinic.</p>
+      <h1 class="cmq-title" style="font-weight: 600;">Staff List</h1>
+      <p class="cmq-subtitle">Manage clinic staff accounts.</p>
     </div>
     <div class="cmq-page-actions">
       {% if is_admin %}
@@ -19,7 +19,7 @@
 
   <form method="get" class="d-flex gap-2 mb-3" role="search">
     {% if role_key != "all" %}<input type="hidden" name="role" value="{{ role_key }}">{% endif %}
-    {% include "_search_input.html" with id="staff-q" value=query placeholder="Name, email or role" %}
+    {% include "_search_input.html" with id="staff-q" value=query placeholder="Search by name, email or role" %}
     <button type="submit" class="btn btn-secondary"><i class="bi bi-search"></i> Search</button>
   </form>
 

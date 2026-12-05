@@ -354,7 +354,9 @@ def register_patient_account(*, username, email, password, ic_no, full_name,
                            "Details do not match our patient record.")
     - IC already linked -> error
 
-    Returns (user, patient). If anything fails, nothing is saved.
+    Returns (user, patient, linked): linked is True when an existing walk-in
+    record was linked, False when a new Patient was created.
+    If anything fails, nothing is saved.
     """
     username = (username or "").strip()
     email = (email or "").strip().lower()
@@ -417,7 +419,7 @@ def register_patient_account(*, username, email, password, ic_no, full_name,
         except IntegrityError:
             raise ValidationError({"ic_no": "A patient with this IC is already registered."})
 
-    return user, patient
+    return user, patient, existing is not None
 
 # ---------------------------------------------------------------------------
 # List and visits (nurse, doctor, admin)

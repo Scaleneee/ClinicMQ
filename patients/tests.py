@@ -311,6 +311,16 @@ class RegisterLinksWalkInTests(PatientTestCase):
         p.refresh_from_db()
         self.assertEqual(p.user.email, "new@x.my")
         self.assertEqual(Patient.objects.count(), 1)
+        self.assertContains(page, "Welcome, PATIENT 1. Your account has been linked to your existing patient record.")
+        self.assertNotContains(page, "Your account is ready.")
+
+    def test_new_ic_creates_a_record_with_the_usual_message(self):
+        page = self.post_register(ic_no="900102145678", full_name="Siti Aminah", gender="F",
+                                  date_of_birth="1990-01-02")
+        self.assertRedirects(page, "/accounts/dashboard/")
+        self.assertEqual(Patient.objects.get().user.email, "new@x.my")
+        self.assertContains(page, "Welcome, SITI AMINAH. Your account is ready.")
+        self.assertNotContains(page, "linked to your existing patient record")
 
     def test_different_phone_is_refused(self):
         p = self.make_patient(1)

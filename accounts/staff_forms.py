@@ -48,10 +48,7 @@ class StaffForm(forms.Form):
     phone = forms.CharField(
         label="Phone",
         max_length=20,
-        help_text=(
-        "Enter 10 or 11 digits starting with 01.\n"
-        "e.g. 012-3456789 or 0123456789"
-    ),
+        help_text="",
         widget=forms.TextInput(attrs={
             "placeholder": "012-3456789",
             "inputmode": "tel",
@@ -67,7 +64,7 @@ class StaffForm(forms.Form):
         max_length=100,
         required=False,
         widget=forms.TextInput(attrs={
-            "placeholder": "e.g. General Practitioner",
+            "placeholder": "e.g. General Practice",
         }),
         error_messages={
             "max_length": "Specialty must not exceed 100 characters.",
@@ -81,7 +78,7 @@ class StaffForm(forms.Form):
             "Password must contain at least 8 characters.\n" 
             "Please share it securely with the designated staff member."
         ),
-        widget=forms.PasswordInput(attrs={
+        widget=forms.PasswordInput(render_value=True, attrs={
             "autocomplete": "new-password",
         }),
         error_messages={
@@ -92,7 +89,7 @@ class StaffForm(forms.Form):
     password2 = forms.CharField(
         label="Confirm password",
         strip=False,
-        widget=forms.PasswordInput(attrs={
+        widget=forms.PasswordInput(render_value=False,attrs={
             "autocomplete": "new-password",
         }),
         error_messages={

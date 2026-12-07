@@ -183,6 +183,10 @@ class CreateEditDeleteScreenTests(PatientTestCase):
         self.assertEqual((p.ic_no, p.full_name, p.phone), ("900101-14-5678", "SITI NURHALIZA", "012-3456789"))
         self.assertContains(page, "Siti Nurhaliza was registered.")
 
+    def test_add_form_loads_the_ic_autofill(self):
+        self.client.force_login(self.nurse)
+        self.assertContains(self.client.get(reverse("patients:create")), "js/ic_autofill.js")
+
     def test_add_shows_service_errors(self):
         self.make_patient(1)  # IC 900101-14-5601
         self.client.force_login(self.nurse)
@@ -288,3 +292,54 @@ class MyVisitsScreenTests(PatientTestCase):
         p = self.make_patient(1, online=True)
         self.client.force_login(p.user)
         self.assertContains(self.client.get(reverse("patients:my_visits")), "No visits yet.")
+
+
+class RegisterLinksWalkInTests(PatientTestCase):
+    """A walk-in record can be claimed online only if the IC, date of birth and phone all match."""
+
+    def post_register(self, **changes):
+        data = {"ic_no": "900101145601", "full_name": "Patient 1", "gender": "M",
+                "date_of_birth": "1990-01-01", "phone": "0123456789", "email": "new@x.my",
+                "password1": "Str0ng-Pass-2026", "password2": "Str0ng-Pass-2026"}
+        data.update(changes)
+        return self.client.post("/accounts/register/", data, follow=True)
+
+    def test_matching_details_link_the_record(self):
+        p = self.make_patient(1)
+        page = self.post_register()
+        self.assertRedirects(page, "/accounts/dashboard/")
+        p.refresh_from_db()
+        self.assertEqual(p.user.email, "new@x.my")
+        self.assertEqual(Patient.objects.count(), 1)
+        self.assertContains(page, "Welcome, PATIENT 1. Your account has been linked to your existing patient record.")
+        self.assertNotContains(page, "Your account is ready.")
+
+    def test_new_ic_creates_a_record_with_the_usual_message(self):
+        page = self.post_register(ic_no="900102145678", full_name="Siti Aminah", gender="F",
+                                  date_of_birth="1990-01-02")
+        self.assertRedirects(page, "/accounts/dashboard/")
+        self.assertEqual(Patient.objects.get().user.email, "new@x.my")
+        self.assertContains(page, "Welcome, SITI AMINAH. Your account is ready.")
+        self.assertNotContains(page, "linked to your existing patient record")
+
+    def test_different_phone_is_refused(self):
+        p = self.make_patient(1)
+        page = self.post_register(phone="019-8765432")
+        self.assertContains(page, "Details do not match our patient record.")
+        p.refresh_from_db()
+        self.assertIsNone(p.user)
+        self.assertFalse(User.objects.filter(email="new@x.my").exists())
+
+    def test_different_date_of_birth_is_refused(self):
+        self.make_patient(1)
+        page = self.post_register(date_of_birth="1990-01-02")
+        self.assertContains(page, "Details do not match our patient record.")
+        self.assertFalse(User.objects.filter(email="new@x.my").exists())
+
+    def test_service_refuses_different_phone(self):
+        self.make_patient(1)
+        with self.assertRaises(ValidationError) as e:
+            ps.register_patient_account(username="new@x.my", email="new@x.my", password="Str0ng-Pass-2026",
+                                        ic_no="900101-14-5601", full_name="Patient 1", gender="M",
+                                        date_of_birth=dt.date(1990, 1, 1), phone="019-8765432")
+        self.assertIn("Details do not match", str(e.exception))

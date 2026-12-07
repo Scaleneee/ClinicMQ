@@ -59,7 +59,7 @@ def register(request):
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         try:
-            user, patient = register_patient_account(
+            user, patient, linked = register_patient_account(
                 username=data["email"],  # email is also stored as the username
                 email=data["email"],
                 password=data["password1"],
@@ -73,7 +73,11 @@ def register(request):
             _add_service_errors(form, e)
         else:
             login(request, user)
-            messages.success(request, f"Welcome, {patient.full_name}. Your account is ready.")
+            if linked:
+                messages.success(request, f"Welcome, {patient.full_name}. "
+                                          "Your account has been linked to your existing patient record.")
+            else:
+                messages.success(request, f"Welcome, {patient.full_name}. Your account is ready.")
             return redirect("dashboard")
 
     return render(request, "registration/register.html", {"form": form})

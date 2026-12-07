@@ -1,4 +1,5 @@
 {% extends "registration/_auth_base.html" %}
+{% load asset_tags %}
 
 {% block title %}Register · ClinicMQ{% endblock %}
 
@@ -43,4 +44,9 @@
 
 {% block auth_footer %}
   Already have an account? <a href="{% url 'login' %}">Log in</a>
+{% endblock %}
+
+{% block extra_js %}
+  {# Date of birth and Gender filled in from the IC number #}
+  <script src="{% asset 'js/ic_autofill.js' %}"></script>
 {% endblock %}

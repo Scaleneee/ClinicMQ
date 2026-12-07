@@ -30,7 +30,7 @@ class StaffForm(forms.Form):
         }),
         error_messages={
             "required": "Please enter an email address.",
-            "invalid": "Please enter a valid email address.",
+            "invalid": "Please enter a valid email address (e.g. name@example.com).",
             "max_length": "Email address must not exceed 254 characters.",
         },
     )
@@ -89,7 +89,7 @@ class StaffForm(forms.Form):
     password2 = forms.CharField(
         label="Confirm password",
         strip=False,
-        widget=forms.PasswordInput(render_value=False,attrs={
+        widget=forms.PasswordInput(render_value=True, attrs={
             "autocomplete": "new-password",
         }),
         error_messages={
@@ -110,7 +110,7 @@ class StaffForm(forms.Form):
 
         if not re.fullmatch(r"[A-Za-z ]+", full_name):
             raise ValidationError(
-                "Full name must contain English letters and spaces only."
+                "Full name must contain letters and spaces only."
             )
 
         return " ".join(full_name.split())
@@ -149,6 +149,9 @@ class StaffForm(forms.Form):
                     "password2",
                     "Passwords do not match."
                 )
+
+                self.fields["password1"].widget.render_value = False
+                self.fields["password2"].widget.render_value = False
 
         return cleaned
 

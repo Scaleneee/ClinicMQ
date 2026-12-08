@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "consultation",
     "pharmacy",
     "billing",
+    "notifications",  # WhatsApp queue alerts
 ]
 
 MIDDLEWARE = [
@@ -106,6 +107,22 @@ EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True") == "True"
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "ClinicMQ <no-reply@clinicmq.local>")
+
+# WhatsApp queue alerts (Twilio WhatsApp Sandbox), sent by notifications/whatsapp.py.
+# With WHATSAPP_ENABLED off, each message is only logged (runserver terminal + WhatsAppLog).
+TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")
+TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "")
+TWILIO_WHATSAPP_FROM = os.environ.get("TWILIO_WHATSAPP_FROM") or "whatsapp:+14155238886"
+WHATSAPP_ENABLED = os.environ.get("WHATSAPP_ENABLED", "False") == "True"
+WHATSAPP_ASYNC = True  # send in a background thread so pages never wait for Twilio
+
+# Show the WhatsApp log lines (INFO and up) in the runserver terminal.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {"notifications": {"handlers": ["console"], "level": "INFO"}},
+}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

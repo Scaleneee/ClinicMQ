@@ -3,3 +3,4 @@ python-dotenv==1.2.4
 psycopg[binary]==3.3.8
 qrcode==8.2
 reportlab==4.4.4
+twilio==9.14.0

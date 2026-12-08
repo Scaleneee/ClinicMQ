@@ -34,6 +34,7 @@ from django.utils import timezone
 
 from accounts.models import Session
 from accounts.services import doctor_on_duty
+from notifications.whatsapp import queue_whatsapp
 
 from .models import ClinicSetting, QueueTicket
 
@@ -190,7 +191,7 @@ def issue_ticket(*, issued_by, patient, source, now=None) -> QueueTicket:
 
     walk_in = source == QueueTicket.Source.WALKIN
     try:
-        return QueueTicket.objects.create(
+        ticket = QueueTicket.objects.create(
             queue_date=today,
             queue_no=queue_no,
             position=queue_no,  # starts at its own number; moves only for late check-ins (R7)
@@ -204,6 +205,10 @@ def issue_ticket(*, issued_by, patient, source, now=None) -> QueueTicket:
     except IntegrityError:
         # Unique (queue_date, queue_no) is the safety net behind the lock.
         raise ValidationError("Someone took a number at the same moment. Please try again.")
+
+    _alert_issued(ticket)
+    _alert_near_turns(today, session)
+    return ticket
 
 
 # ---------------------------------------------------------------------------
@@ -297,6 +302,7 @@ def check_in(*, checked_in_by, ticket_id, now=None) -> QueueTicket:
     ticket.status = Status.CHECKED_IN
     ticket.checked_in_at = now
     ticket.save(update_fields=fields)
+    _alert_near_turns(ticket.queue_date, ticket.session)
     return ticket
 
 
@@ -334,12 +340,16 @@ def call_next(*, called_by, now=None) -> QueueTicket:
 
     ticket.status = Status.CALLED
     ticket.called_at = now
-    ticket.called_alert_sent = False  # TODO (alerts): send the "It's your turn" WhatsApp
-    fields = ["status", "called_at", "called_alert_sent"]
+    fields = ["status", "called_at"]
     if ticket.doctor_id is None:
         ticket.doctor = doctor_on_duty(today, session)
         fields.append("doctor")
+    if not ticket.called_alert_sent:
+        ticket.called_alert_sent = True
+        fields.append("called_alert_sent")
+        _alert_called(ticket)
     ticket.save(update_fields=fields)
+    _alert_near_turns(today, session)
     return ticket
 
 
@@ -352,8 +362,7 @@ def call_again(*, called_by, ticket_id, now=None) -> QueueTicket:
     if ticket.status != Status.CALLED:
         raise ValidationError("Only a called patient can be called again.")
     ticket.called_at = _local_now(now)
-    ticket.called_alert_sent = False  # TODO (alerts): send the WhatsApp again
-    ticket.save(update_fields=["called_at", "called_alert_sent"])
+    ticket.save(update_fields=["called_at"])  # no second "called" WhatsApp for the same ticket
     return ticket
 
 
@@ -435,6 +444,7 @@ def cancel_ticket(*, cancelled_by, ticket_id, now=None) -> QueueTicket:
     ticket.status = Status.CANCELLED
     ticket.cancelled_at = _local_now(now)
     ticket.save(update_fields=["status", "cancelled_at"])
+    _alert_near_turns(ticket.queue_date, ticket.session)
     return ticket
 
 
@@ -574,8 +584,7 @@ def live_status(ticket, now=None):
 
     in_line = ticket.status in (Status.WAITING, Status.CHECKED_IN)
     come_now = in_line and ahead is not None and ahead <= setting.near_alert_threshold
-    # TODO (alerts): when come_now and not ticket.near_alert_sent, send the
-    # "Please come now" WhatsApp and set near_alert_sent = True.
+    # The matching WhatsApp is sent by _alert_near_turns() when the line moves.
 
     return {
         "ticket": ticket,
@@ -713,3 +722,59 @@ def checkin_code(date):
 
 def is_valid_checkin_code(code, now=None):
     return hmac.compare_digest(str(code), checkin_code(_local_now(now).date()))
+
+
+# ---------------------------------------------------------------------------
+# WhatsApp alerts (notifications/whatsapp.py sends them after the transaction commits)
+# Every message has the patient's full name: family members may share one phone.
+# ---------------------------------------------------------------------------
+def _alert_name(patient):
+    return patient.full_name.title()
+
+
+def _alert_issued(ticket):
+    """1. Queue number issued (online or walk-in)."""
+    ahead = people_ahead(ticket) or 0
+    there = "There is 1 patient" if ahead == 1 else f"There are {ahead} patients"
+    queue_whatsapp(
+        ticket.patient.phone,
+        f"Hi {_alert_name(ticket.patient)}, your ClinicMQ queue number is {ticket.queue_no:03d}. "
+        f"{there} ahead of you. We will message you when your turn is near.",
+        patient_id=ticket.patient_id,
+    )
+
+
+def _alert_near_turns(date, session):
+    """2. Turn is near: once per ticket, when near_alert_threshold (3) or fewer are ahead.
+
+    Called after every action that can move the line (issue, check in, call next, cancel).
+    """
+    threshold = ClinicSetting.load().near_alert_threshold
+    candidates = QueueTicket.objects.filter(
+        queue_date=date, session=session, status__in=(Status.WAITING, Status.CHECKED_IN),
+        near_alert_sent=False,
+    ).select_related("patient")
+    for t in candidates:
+        ahead = people_ahead(t)
+        if ahead is None or ahead > threshold:
+            continue
+        QueueTicket.objects.filter(pk=t.pk).update(near_alert_sent=True)
+        queue_whatsapp(
+            t.patient.phone,
+            f"Hi {_alert_name(t.patient)}, your queue number {t.queue_no:03d} is coming up soon. "
+            f"Please make your way to the clinic.",
+            patient_id=t.patient_id,
+        )
+
+
+def _alert_called(ticket):
+    """3. Called to the consultation room (the caller sets called_alert_sent)."""
+    where = "the consultation room"
+    if ticket.doctor is not None:
+        where += f" to see Dr. {ticket.doctor.full_name}"
+    queue_whatsapp(
+        ticket.patient.phone,
+        f"Hi {_alert_name(ticket.patient)}, queue number {ticket.queue_no:03d} is now being called. "
+        f"Please proceed to {where}.",
+        patient_id=ticket.patient_id,
+    )

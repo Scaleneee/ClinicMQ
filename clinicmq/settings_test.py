@@ -11,3 +11,5 @@ from .settings import *  # noqa: F401,F403
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+WHATSAPP_ENABLED = False  # never call Twilio from tests, whatever .env says
+WHATSAPP_ASYNC = False    # send straight away (no thread) so tests can check WhatsAppLog

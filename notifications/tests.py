@@ -93,9 +93,17 @@ class QueueAlertTests(QueueTestCase):
         online.refresh_from_db()
         self.assertTrue(online.near_alert_sent)
 
-    def test_record_email_is_used_first(self):
+    def test_login_email_wins_over_record_email(self):
         p = self.patient(1)
-        p.email = "record@x.my"
+        p.email = "old-record@x.my"  # e.g. typed by a nurse before the patient registered online
+        p.save()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.walk_in(1, 1)
+        self.assertEqual({tuple(m.to) for m in mail.outbox}, {("p1@x.my",)})
+
+    def test_walk_in_without_account_uses_record_email(self):
+        p = self.patient(1)
+        p.user, p.email = None, "record@x.my"
         p.save()
         with self.captureOnCommitCallbacks(execute=True):
             self.walk_in(1, 1)

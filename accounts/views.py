@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth import views as auth_views
@@ -26,6 +27,33 @@ class LoginView(auth_views.LoginView):
             # Log out when the browser closes.
             self.request.session.set_expiry(0)
         return super().form_valid(form)
+
+
+class PasswordResetView(auth_views.PasswordResetView):
+    """Django's forgot-password view, plus an HTML version of the email.
+
+    The link uses SITE_DOMAIN when it is set (the real domain when deployed), else the
+    address the page was opened on, and https whenever DEBUG is off.
+    Same URL, templates and flow as django.contrib.auth.urls.
+    """
+
+    html_email_template_name = "registration/password_reset_email_html.html"
+
+    def form_valid(self, form):
+        # Same as Django's PasswordResetView.form_valid, plus use_https and domain_override
+        # (Django's own version always takes them from the request).
+        form.save(
+            use_https=self.request.is_secure() or not settings.DEBUG,
+            domain_override=settings.SITE_DOMAIN or None,
+            token_generator=self.token_generator,
+            from_email=self.from_email,
+            email_template_name=self.email_template_name,
+            subject_template_name=self.subject_template_name,
+            request=self.request,
+            html_email_template_name=self.html_email_template_name,
+            extra_email_context=self.extra_email_context,
+        )
+        return super(auth_views.PasswordResetView, self).form_valid(form)  # redirect to "done"
 
 
 def _add_service_errors(form, error):

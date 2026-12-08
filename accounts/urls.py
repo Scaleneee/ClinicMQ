@@ -5,6 +5,9 @@ from . import staff_views, views
 urlpatterns = [
     path("login/", views.LoginView.as_view(), name="login"),
     path("register/", views.register, name="register"),
+    # Forgot password: same URL and name as Django's, with the HTML email (the rest of the
+    # reset flow comes from django.contrib.auth.urls in clinicmq/urls.py)
+    path("password_reset/", views.PasswordResetView.as_view(), name="password_reset"),
     path("dashboard/", views.dashboard, name="dashboard"),
     # Staff & Schedule
     path("staff/", staff_views.staff_list, name="staff_list"),

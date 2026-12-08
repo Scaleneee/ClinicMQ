@@ -560,3 +560,60 @@ class StaffFieldsMigrationTests(TransactionTestCase):
 class IcAutofillTests(TestCase):
     def test_register_page_loads_the_ic_autofill(self):
         self.assertContains(self.client.get("/accounts/register/"), "js/ic_autofill.js")
+
+
+from django.conf import settings as dj_settings  # noqa: E402
+from django.core import mail  # noqa: E402
+from django.test import override_settings  # noqa: E402
+
+
+class PasswordResetEmailTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="siti@x.my", email="siti@x.my", password="Old-Pass-123",
+                                             role="PATIENT")
+        Patient.objects.create(user=self.user, ic_no="900101-14-5678", full_name="SITI AMINAH", gender="F",
+                               date_of_birth=dt.date(1990, 1, 1), phone="012-3456789", email="siti@x.my")
+
+    def request_reset(self, email="siti@x.my", **extra):
+        page = self.client.post(reverse("password_reset"), {"email": email}, **extra)
+        self.assertRedirects(page, reverse("password_reset_done"))
+        return mail.outbox[-1]
+
+    def reset_url(self, msg):
+        return next(w for w in msg.body.split() if "/accounts/reset/" in w)
+
+    def test_html_and_text_email(self):
+        msg = self.request_reset()
+        self.assertEqual(msg.subject, "Reset your ClinicMQ password")
+        html, mime = msg.alternatives[0]
+        self.assertEqual(mime, "text/html")
+        url = self.reset_url(msg)
+        for part in ("Reset your password", "Hi Siti Aminah,", "Reset Password", f'href="{url}"',
+                     "This link expires in 30 minutes.", "Button not working? Copy this link:",
+                     "word-break:break-all", "Clinic Management System with Online Queue"):
+            self.assertIn(part, html)
+        self.assertNotIn("<style", html)
+        self.assertIn("Hi Siti Aminah,", msg.body)
+        self.assertIn("This link expires in 30 minutes.", msg.body)
+
+    def test_staff_name_and_fallback(self):
+        staff = User.objects.create_user(username="nurse@x.my", email="nurse@x.my", password="x", role="NURSE")
+        Staff.objects.create(user=staff, full_name="Nurul Huda", phone="012-0000000")
+        self.assertIn("Hi Nurul Huda,", self.request_reset("nurse@x.my").body)
+        User.objects.create_user(username="plain@x.my", email="plain@x.my", password="x", role="ADMIN")
+        self.assertIn("Hi there,", self.request_reset("plain@x.my").body)
+
+    @override_settings(DEBUG=False, SITE_DOMAIN="clinicmq.example.com", ALLOWED_HOSTS=["testserver"])
+    def test_deployed_link_uses_https_and_real_domain(self):
+        url = self.reset_url(self.request_reset())
+        self.assertTrue(url.startswith("https://clinicmq.example.com/accounts/reset/"), url)
+
+    def test_link_expires_after_30_minutes_and_still_resets(self):
+        self.assertEqual(dj_settings.PASSWORD_RESET_TIMEOUT, 1800)
+        url = self.reset_url(self.request_reset())
+        page = self.client.get(url, follow=True)  # Django swaps the token for "set-password"
+        page = self.client.post(page.redirect_chain[-1][0],
+                                {"new_password1": "New-Pass-456!", "new_password2": "New-Pass-456!"})
+        self.assertRedirects(page, reverse("password_reset_complete"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("New-Pass-456!"))

@@ -733,8 +733,14 @@ def _alert_name(patient):
 
 
 def _alert_email(patient):
-    """The patient record's email, else the login email of a linked online account."""
-    return patient.email or (patient.user.email if patient.user_id else "")
+    """The login email of an online account (the one the patient uses), else the record's email.
+
+    The record's email can be stale: a walk-in record linked to an online account later
+    keeps whatever email the nurse typed.
+    """
+    if patient.user_id and patient.user.email:
+        return patient.user.email
+    return patient.email or ""
 
 
 def _send_alert(patient, subject, message):

@@ -108,6 +108,12 @@ EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True") == "True"
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "ClinicMQ <no-reply@clinicmq.local>")
 
+# Forgot-password links expire after 30 minutes (the email says so).
+PASSWORD_RESET_TIMEOUT = 1800
+# The site's real domain for links in emails, e.g. clinicmq.onrender.com (no https://).
+# Empty: use the address the page was opened on (fine while developing).
+SITE_DOMAIN = os.environ.get("SITE_DOMAIN", "").strip()
+
 # Queue alert emails (notifications/email_alerts.py) use the EMAIL_* settings above.
 NOTIFY_ASYNC = True  # send in a background thread so pages never wait for the mail server
 

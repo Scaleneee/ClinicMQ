@@ -30,7 +30,7 @@ class StaffForm(forms.Form):
         }),
         error_messages={
             "required": "Please enter an email address.",
-            "invalid": "Please enter a valid email address.",
+            "invalid": "Please enter a valid email address (e.g. name@example.com).",
             "max_length": "Email address must not exceed 254 characters.",
         },
     )
@@ -48,10 +48,7 @@ class StaffForm(forms.Form):
     phone = forms.CharField(
         label="Phone",
         max_length=20,
-        help_text=(
-        "Enter 10 or 11 digits starting with 01.\n"
-        "e.g. 012-3456789 or 0123456789"
-    ),
+        help_text="",
         widget=forms.TextInput(attrs={
             "placeholder": "012-3456789",
             "inputmode": "tel",
@@ -67,7 +64,7 @@ class StaffForm(forms.Form):
         max_length=100,
         required=False,
         widget=forms.TextInput(attrs={
-            "placeholder": "e.g. General Practitioner",
+            "placeholder": "e.g. General Practice",
         }),
         error_messages={
             "max_length": "Specialty must not exceed 100 characters.",
@@ -81,7 +78,7 @@ class StaffForm(forms.Form):
             "Password must contain at least 8 characters.\n" 
             "Please share it securely with the designated staff member."
         ),
-        widget=forms.PasswordInput(attrs={
+        widget=forms.PasswordInput(render_value=True, attrs={
             "autocomplete": "new-password",
         }),
         error_messages={
@@ -92,7 +89,7 @@ class StaffForm(forms.Form):
     password2 = forms.CharField(
         label="Confirm password",
         strip=False,
-        widget=forms.PasswordInput(attrs={
+        widget=forms.PasswordInput(render_value=True, attrs={
             "autocomplete": "new-password",
         }),
         error_messages={
@@ -113,7 +110,7 @@ class StaffForm(forms.Form):
 
         if not re.fullmatch(r"[A-Za-z ]+", full_name):
             raise ValidationError(
-                "Full name must contain English letters and spaces only."
+                "Full name must contain letters and spaces only."
             )
 
         return " ".join(full_name.split())
@@ -152,6 +149,9 @@ class StaffForm(forms.Form):
                     "password2",
                     "Passwords do not match."
                 )
+
+                self.fields["password1"].widget.render_value = False
+                self.fields["password2"].widget.render_value = False
 
         return cleaned
 

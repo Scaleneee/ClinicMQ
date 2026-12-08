@@ -163,3 +163,9 @@ class ShiftForm(forms.Form):
     def __init__(self, *args, staff_choices=(), **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["staff"].choices = [("", "Select")] + list(staff_choices)
+
+class StaffProfileForm(forms.Form):
+    phone = StaffForm.base_fields["phone"]
+
+    def clean_phone(self):
+        return StaffForm.clean_phone(self)

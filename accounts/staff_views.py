@@ -8,6 +8,8 @@ Everyone on the staff can view the staff list and roster; only admins change the
 import datetime as dt
 
 from django.contrib import messages
+from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.forms import PasswordChangeForm
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -16,7 +18,7 @@ from django.views.decorators.http import require_POST
 from . import services as acc
 from .decorators import role_required
 from .models import Session, Shift, Staff, User
-from .staff_forms import ShiftForm, StaffForm
+from .staff_forms import ShiftForm, StaffForm, StaffProfileForm
 
 STAFF_ROLES = ("NURSE", "DOCTOR", "ADMIN")
 
@@ -278,3 +280,66 @@ def shift_delete(request, pk):
     _run(request, lambda: acc.remove_shift(removed_by=request.user, shift_id=shift.pk),
          f"{name} removed from {day:%a %d %b}.")
     return redirect(_roster_url_for(day))
+
+# ---------------------------------------------------------------------------
+# My Profile (Doctor and Nurse)
+# ---------------------------------------------------------------------------
+@role_required("DOCTOR", "NURSE")
+def staff_my_profile(request):
+    staff = get_object_or_404(
+        Staff.objects.select_related("user"),
+        user=request.user
+    )
+
+    profile_form = StaffProfileForm(
+        initial={"phone": staff.phone}
+    )
+
+    password_form = PasswordChangeForm(
+        user=request.user
+    )
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "update_profile":
+            profile_form = StaffProfileForm(request.POST)
+
+            if profile_form.is_valid():
+                staff.phone = profile_form.cleaned_data["phone"]
+                staff.save(update_fields=["phone"])
+
+                messages.success(
+                    request,
+                    "Your profile has been updated successfully."
+                )
+
+                return redirect("staff_my_profile")
+
+        elif action == "change_password":
+            password_form = PasswordChangeForm(
+                user=request.user,
+                data=request.POST
+            )
+
+            if password_form.is_valid():
+                user = password_form.save()
+
+                update_session_auth_hash(request, user)
+
+                messages.success(
+                    request,
+                    "Your password has been changed successfully."
+                )
+
+                return redirect("staff_my_profile")
+
+    return render(
+        request,
+        "accounts/staff/staff_profile.html",
+        {
+            "staff": staff,
+            "profile_form": profile_form,
+            "password_form": password_form,
+        }
+    )

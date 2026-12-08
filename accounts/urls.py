@@ -10,6 +10,7 @@ urlpatterns = [
     path("password_reset/", views.PasswordResetView.as_view(), name="password_reset"),
     path("dashboard/", views.dashboard, name="dashboard"),
     # Staff & Schedule
+    path("staff/profile/", staff_views.staff_my_profile, name="staff_my_profile"),
     path("staff/", staff_views.staff_list, name="staff_list"),
     path("staff/add/", staff_views.staff_create, name="staff_create"),
     path("staff/<int:pk>/edit/", staff_views.staff_edit, name="staff_edit"),

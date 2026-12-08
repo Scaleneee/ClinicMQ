@@ -66,10 +66,31 @@
 
       {# Bottom: who is logged in, and Log out #}
       <div class="cmq-drawer-foot">
-        <div class="cmq-drawer-user">
-          <span class="cmq-drawer-name">{% if user.role == "PATIENT" %}{{ user.get_full_name|title }}{% else %}{{ user.get_full_name }}{% endif %}</span>
-          <span class="cmq-user-role">{{ user.get_role_display }}</span>
-        </div>
+        
+      <div class="cmq-drawer-user">
+        {% if user.role == "DOCTOR" or user.role == "NURSE" %}
+          <a href="{% url 'staff_my_profile' %}"
+            class="cmq-drawer-name"
+            style="color: inherit; text-decoration: none;"
+            title="My Profile">
+            {{ user.get_full_name }}
+            <i class="bi bi-chevron-right ms-1"></i>
+          </a>
+        {% elif user.role == "PATIENT" %}
+          <span class="cmq-drawer-name">
+            {{ user.get_full_name|title }}
+          </span>
+        {% else %}
+          <span class="cmq-drawer-name">
+            {{ user.get_full_name }}
+          </span>
+        {% endif %}
+
+        <span class="cmq-user-role">
+          {{ user.get_role_display }}
+        </span>
+      </div>
+
         <form method="post" action="{% url 'logout' %}" class="cmq-drawer-logout">
           {% csrf_token %}
           <button type="submit" aria-label="Log out" title="Log out"><i class="bi bi-box-arrow-right"></i></button>

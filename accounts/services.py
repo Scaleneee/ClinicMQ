@@ -86,17 +86,36 @@ def doctor_on_duty(date, session):
 # ---------------------------------------------------------------------------
 # Retrieve: staff list
 # ---------------------------------------------------------------------------
+
 def list_staff(*, viewed_by, role=None, query=""):
     """Staff for the list page: optional role filter and search by name, email or role."""
     _require_staff(viewed_by)
     staff = Staff.objects.select_related("user")
+
     if role in STAFF_ROLES:
         staff = staff.filter(user__role=role)
+
     query = (query or "").strip()
+
     if query:
-        staff = staff.filter(
-            Q(full_name__icontains=query) | Q(user__email__icontains=query) | Q(user__role__iexact=query)
+        search_filter = (
+            Q(full_name__icontains=query)
+            | Q(user__email__icontains=query)
+            | Q(user__role__iexact=query)
         )
+
+        # Support searching doctor names with the Dr. or Dr prefix.
+        if query.lower().startswith(("dr. ", "dr ")):
+            doctor_name = query.split(" ", 1)[1].strip()
+
+            if doctor_name:
+                search_filter |= Q(
+                    user__role="DOCTOR",
+                    full_name__icontains=doctor_name
+                )
+
+        staff = staff.filter(search_filter)
+
     return staff.order_by("-user__is_active", "user__role", "full_name")
 
 

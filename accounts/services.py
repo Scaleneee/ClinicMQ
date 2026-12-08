@@ -329,21 +329,42 @@ def _active_admin_count():
     return Staff.objects.filter(user__role=User.Role.ADMIN, user__is_active=True).count()
 
 
+
 @transaction.atomic
 def deactivate_staff(*, deactivated_by, staff_id) -> Staff:
-    """Deactivate instead of deleting (their records stay). Their login is disabled (user.is_active)."""
+    """Deactivate a staff account without current or upcoming shifts."""
+    from queueing.services import session_end
+
     _require_admin(deactivated_by)
     staff = _get_staff_for_update(staff_id)
+
     if not staff.user.is_active:
         raise ValidationError(f"{staff.full_name} is already deactivated.")
+
     if staff.user_id == deactivated_by.id:
         raise ValidationError("You can't deactivate your own account.")
+
     if staff.user.role == User.Role.ADMIN and _active_admin_count() <= 1:
         raise ValidationError("This is the only active admin, so it can't be deactivated.")
+
+    # Prevent deactivation if the staff member has current or upcoming shifts.
+    now = timezone.localtime()
+
+    shifts = staff.shifts.filter(
+        shift_date__gte=now.date()
+    )
+
+    for shift in shifts:
+        if session_end(shift.shift_date, shift.session) > now:
+            raise ValidationError(
+                "This staff member has current or upcoming shifts. "
+                "Please reassign or remove these shifts before deactivating the account."
+            )
 
     staff.user.is_active = False
     staff.user.save(update_fields=["is_active"])
     return staff
+
 
 
 @transaction.atomic

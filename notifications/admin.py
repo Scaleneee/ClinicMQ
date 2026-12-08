@@ -1,20 +1,16 @@
 from django.contrib import admin
 
-from .models import WhatsAppLog
+from .models import EmailLog
 
 
-@admin.register(WhatsAppLog)
-class WhatsAppLogAdmin(admin.ModelAdmin):
-    """Read-only: the log is written by notifications/whatsapp.py, never by hand."""
+@admin.register(EmailLog)
+class EmailLogAdmin(admin.ModelAdmin):
+    """Read-only: the log is written by notifications/email_alerts.py, never by hand."""
 
-    list_display = ("created_at", "status", "phone", "patient", "short_message", "twilio_sid")
+    list_display = ("created_at", "status", "email", "patient", "subject")
     list_filter = ("status", "created_at")
-    search_fields = ("phone", "message", "patient__full_name", "twilio_sid")
-    readonly_fields = ("patient", "phone", "message", "status", "twilio_sid", "error", "created_at")
-
-    @admin.display(description="Message")
-    def short_message(self, obj):
-        return obj.message if len(obj.message) <= 60 else obj.message[:57] + "..."
+    search_fields = ("email", "subject", "message", "patient__full_name")
+    readonly_fields = ("patient", "email", "subject", "message", "status", "error", "created_at")
 
     def has_add_permission(self, request):
         return False

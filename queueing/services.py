@@ -34,7 +34,7 @@ from django.utils import timezone
 
 from accounts.models import Session
 from accounts.services import doctor_on_duty
-from notifications.whatsapp import queue_whatsapp
+from notifications.email_alerts import queue_email_alert
 
 from .models import ClinicSetting, QueueTicket
 
@@ -362,7 +362,7 @@ def call_again(*, called_by, ticket_id, now=None) -> QueueTicket:
     if ticket.status != Status.CALLED:
         raise ValidationError("Only a called patient can be called again.")
     ticket.called_at = _local_now(now)
-    ticket.save(update_fields=["called_at"])  # no second "called" WhatsApp for the same ticket
+    ticket.save(update_fields=["called_at"])  # no second "called" email for the same ticket
     return ticket
 
 
@@ -584,7 +584,7 @@ def live_status(ticket, now=None):
 
     in_line = ticket.status in (Status.WAITING, Status.CHECKED_IN)
     come_now = in_line and ahead is not None and ahead <= setting.near_alert_threshold
-    # The matching WhatsApp is sent by _alert_near_turns() when the line moves.
+    # The matching email is sent by _alert_near_turns() when the line moves.
 
     return {
         "ticket": ticket,
@@ -725,22 +725,31 @@ def is_valid_checkin_code(code, now=None):
 
 
 # ---------------------------------------------------------------------------
-# WhatsApp alerts (notifications/whatsapp.py sends them after the transaction commits)
-# Every message has the patient's full name: family members may share one phone.
+# Queue alert emails (notifications/email_alerts.py sends them after the transaction commits)
+# Every message has the patient's full name: family members may share one email.
 # ---------------------------------------------------------------------------
 def _alert_name(patient):
     return patient.full_name.title()
+
+
+def _alert_email(patient):
+    """The patient record's email, else the login email of a linked online account."""
+    return patient.email or (patient.user.email if patient.user_id else "")
+
+
+def _send_alert(patient, subject, message):
+    queue_email_alert(_alert_email(patient), subject, message, patient_id=patient.pk)
 
 
 def _alert_issued(ticket):
     """1. Queue number issued (online or walk-in)."""
     ahead = people_ahead(ticket) or 0
     there = "There is 1 patient" if ahead == 1 else f"There are {ahead} patients"
-    queue_whatsapp(
-        ticket.patient.phone,
+    _send_alert(
+        ticket.patient,
+        f"ClinicMQ: your queue number is {ticket.queue_no:03d}",
         f"Hi {_alert_name(ticket.patient)}, your ClinicMQ queue number is {ticket.queue_no:03d}. "
         f"{there} ahead of you. We will message you when your turn is near.",
-        patient_id=ticket.patient_id,
     )
 
 
@@ -753,17 +762,17 @@ def _alert_near_turns(date, session):
     candidates = QueueTicket.objects.filter(
         queue_date=date, session=session, status__in=(Status.WAITING, Status.CHECKED_IN),
         near_alert_sent=False,
-    ).select_related("patient")
+    ).select_related("patient__user")
     for t in candidates:
         ahead = people_ahead(t)
         if ahead is None or ahead > threshold:
             continue
         QueueTicket.objects.filter(pk=t.pk).update(near_alert_sent=True)
-        queue_whatsapp(
-            t.patient.phone,
+        _send_alert(
+            t.patient,
+            f"ClinicMQ: queue number {t.queue_no:03d} is coming up soon",
             f"Hi {_alert_name(t.patient)}, your queue number {t.queue_no:03d} is coming up soon. "
             f"Please make your way to the clinic.",
-            patient_id=t.patient_id,
         )
 
 
@@ -772,9 +781,9 @@ def _alert_called(ticket):
     where = "the consultation room"
     if ticket.doctor is not None:
         where += f" to see Dr. {ticket.doctor.full_name}"
-    queue_whatsapp(
-        ticket.patient.phone,
+    _send_alert(
+        ticket.patient,
+        f"ClinicMQ: queue number {ticket.queue_no:03d} is being called",
         f"Hi {_alert_name(ticket.patient)}, queue number {ticket.queue_no:03d} is now being called. "
         f"Please proceed to {where}.",
-        patient_id=ticket.patient_id,
     )

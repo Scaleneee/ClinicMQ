@@ -1,3 +1,4 @@
+from django.contrib.auth import get_user_model
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 from django.utils import timezone
@@ -5,20 +6,58 @@ from django.utils import timezone
 from patients.services import IC_PATTERN, PHONE_PATTERN, normalize_ic, normalize_phone
 
 
+
 class LoginForm(AuthenticationForm):
-    """Email + password, with "Remember me". Checked by accounts.backends.EmailBackend."""
+    """Email + password, with "Remember me"."""
 
     username = forms.CharField(
         label="Email",
         max_length=254,
-        widget=forms.EmailInput(attrs={"autofocus": True, "autocomplete": "email", "placeholder": "you@example.com"}),
+        widget=forms.EmailInput(attrs={
+            "autofocus": True,
+            "autocomplete": "email",
+            "placeholder": "you@example.com",
+        }),
     )
-    remember_me = forms.BooleanField(label="Remember me", required=False, initial=True)
+
+    remember_me = forms.BooleanField(
+        label="Remember me",
+        required=False,
+        initial=True,
+    )
 
     error_messages = {
         "invalid_login": "Incorrect email or password. Please try again.",
-        "inactive": "This account has been deactivated. Please contact the clinic.",
+        "inactive": "This account has been deactivated. Please contact the administrator.",
     }
+
+    def clean(self):
+        username = self.cleaned_data.get("username")
+        password = self.cleaned_data.get("password")
+
+        if username and password:
+            User = get_user_model()
+
+            lookup = (
+                {"email__iexact": username}
+                if "@" in username
+                else {"username": username}
+            )
+
+            try:
+                user = User._default_manager.get(**lookup)
+            except (User.DoesNotExist, User.MultipleObjectsReturned):
+                user = None
+
+            if user is not None and not user.is_active:
+                if user.check_password(password):
+                    raise forms.ValidationError(
+                        self.error_messages["inactive"],
+                        code="inactive",
+                    )
+
+        return super().clean()
+
 
 
 class RegisterForm(forms.Form):

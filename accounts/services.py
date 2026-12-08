@@ -326,7 +326,7 @@ def _get_staff_for_update(staff_id):
 
 
 def _active_admin_count():
-    return Staff.objects.filter(user__role=User.Role.ADMIN, user__is_active=True).count()
+    return User.objects.filter(role=User.Role.ADMIN, is_active=True).count()
 
 
 

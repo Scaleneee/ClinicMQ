@@ -149,8 +149,6 @@ class StaffForm(forms.Form):
                     "password2",
                     "Passwords do not match."
                 )
-
-                self.fields["password1"].widget.render_value = False
                 self.fields["password2"].widget.render_value = False
 
         return cleaned

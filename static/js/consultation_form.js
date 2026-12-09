@@ -53,8 +53,6 @@
   if (addBtn) {
     addBtn.addEventListener("click", function () {
       rows.appendChild(template.content.cloneNode(true));
-      var added = rows.lastElementChild;
-      added.querySelector(".rx-med").focus();
       update();
     });
   }
@@ -74,7 +72,82 @@
   issueMc.addEventListener("change", syncMc);
   syncMc();
 
+  function showPrescriptionErrors() {
+    var errorList = document.getElementById("rx-server-errors");
+    var summary = document.getElementById("rx-error-summary");
+
+    if (!errorList || !summary) return;
+
+    var prescriptionRows = Array.from(
+      rows.querySelectorAll(".cmq-rx-row")
+    ).filter(function (row) {
+      return ["medicine", "dosage", "quantity"].some(function (name) {
+        var field = row.querySelector('[name="' + name + '"]');
+        return field && field.value.trim() !== "";
+      });
+    });
+
+    errorList.querySelectorAll("li").forEach(function (error) {
+      var match = error.textContent.trim().match(/^Row (\d+):\s*(.+)$/);
+
+      if (!match) return;
+
+      var row = prescriptionRows[Number(match[1]) - 1];
+      var message = match[2];
+      var fieldName;
+      var fieldMessage;
+
+      if (message === "choose a medicine.") {
+        fieldName = "medicine";
+        fieldMessage = "Please select a medicine.";
+
+      } else if (message.startsWith("enter the dosage")) {
+        fieldName = "dosage";
+        fieldMessage = "Please enter the dosage.";
+
+      } else if (message.startsWith("dosage must")) {
+        fieldName = "dosage";
+        fieldMessage = "Dosage must not exceed 100 characters.";
+
+      } else if (message.startsWith("quantity for")) {
+        fieldName = "quantity";
+        fieldMessage = row && row.querySelector('[name="quantity"]').value.trim() === ""
+          ? "Please enter the quantity."
+          : "Quantity must be greater than 0.";
+
+      } else if (message.includes("already in the prescription")) {
+        fieldName = "medicine";
+        fieldMessage = "This medicine is already in the prescription.";
+      }
+
+      if (!row || !fieldName) return;
+
+      var field = row.querySelector('[name="' + fieldName + '"]');
+
+      if (!field || field.type === "hidden") return;
+
+      field.classList.add("is-invalid");
+      field.style.borderColor = "#dc3545";
+      field.setAttribute("aria-invalid", "true");
+
+      var feedback = document.createElement("div");
+      feedback.className = "invalid-feedback d-block";
+      feedback.textContent = fieldMessage;
+
+      field.insertAdjacentElement("afterend", feedback);
+
+      error.hidden = true;
+      summary.hidden = false;
+    });
+
+    errorList.hidden = !errorList.querySelector("li:not([hidden])");
+  }
+
   // Start with one empty row on a new consultation
-  if (addBtn && !rows.querySelector(".cmq-rx-row")) { addBtn.click(); }
+  if (addBtn && !rows.querySelector(".cmq-rx-row")) {
+    addBtn.click();
+  }
+
   update();
-})();
+  showPrescriptionErrors();
+  })();

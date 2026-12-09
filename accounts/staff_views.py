@@ -178,6 +178,7 @@ def roster(request):
 
     start = _parse_week(request.GET.get("week"))
     days = acc.week_roster(start, viewed_by=request.user)
+    now = timezone.localtime()
     sessions = []
     for session in (Session.MORNING, Session.NIGHT):
         begin, end = session_hours(session)
@@ -186,6 +187,7 @@ def roster(request):
             "label": Session(session).label,
             "hours": f"{begin:%I:%M %p}".lstrip("0") + " – " + f"{end:%I:%M %p}".lstrip("0"),
             "cells": [{"day": d, "shifts": d["sessions"][session],
+                       "is_session_ended":(d["date"] < now.date() or (d["date"] == now.date() and now.time() >= end)),
                        "has_doctor": any(s.staff.user.role == User.Role.DOCTOR and s.staff.user.is_active
                                          for s in d["sessions"][session])} for d in days],
         })
@@ -247,8 +249,11 @@ def shift_create(request):
 @role_required("ADMIN")
 def shift_edit(request, pk):
     shift = get_object_or_404(Shift.objects.select_related("staff"), pk=pk)
-    if shift.shift_date < timezone.localdate():
-        messages.error(request, "Past shifts are kept as history and can't be changed.")
+    from queueing.services import session_end
+    if session_end(shift.shift_date, shift.session) <= timezone.localtime():
+        messages.error(
+            request,
+            "Shifts from completed sessions cannot be changed or removed.")
         return redirect(_roster_url_for(shift.shift_date))
 
     initial = {"staff": shift.staff_id, "shift_date": shift.shift_date, "session": shift.session}
@@ -277,7 +282,7 @@ def shift_delete(request, pk):
     shift = get_object_or_404(Shift.objects.select_related("staff"), pk=pk)
     day, name = shift.shift_date, acc.display_name(shift.staff)
     _run(request, lambda: acc.remove_shift(removed_by=request.user, shift_id=shift.pk),
-         f"{name} removed from {day:%a %d %b}.")
+         f"{name} removed from {day:%a %d %b} ({shift.get_session_display().lower()}).")
     return redirect(_roster_url_for(day))
 
 

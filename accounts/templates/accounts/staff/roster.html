@@ -43,14 +43,14 @@
           <tr>
             <th scope="row" class="cmq-roster-session">{{ row.label }}<div class="cmq-muted">{{ row.hours }}</div></th>
             {% for cell in row.cells %}
-              <td class="{% if cell.day.is_today %}is-today{% endif %} {% if cell.day.is_past %}is-past{% endif %}">
+              <td class="{% if cell.day.is_today %}is-today{% endif %} {% if cell.is_session_ended %}is-past{% endif %}">
                 {% for shift in cell.shifts %}
                   {% include "accounts/staff/_shift_chip.html" %}
                 {% endfor %}
-                {% if not cell.has_doctor and not cell.day.is_past %}
+                {% if not cell.has_doctor and not cell.is_session_ended %}
                   <span class="cmq-chip cmq-chip-warning" title="Queue numbers can't be issued without a doctor">No doctor</span>
                 {% endif %}
-                {% if is_admin and not cell.day.is_past %}
+                {% if is_admin and not cell.is_session_ended %}
                   <a class="cmq-roster-add" href="{% url 'shift_create' %}?date={{ cell.day.date|date:'Y-m-d' }}&session={{ row.key }}&week={{ start|date:'Y-m-d' }}"
                      aria-label="Add shift on {{ cell.day.date|date:'D j M' }} {{ row.label }}"><i class="bi bi-plus"></i> Add</a>
                 {% endif %}

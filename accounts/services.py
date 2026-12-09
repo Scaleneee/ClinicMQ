@@ -439,14 +439,21 @@ def upcoming_shifts(staff, limit=5):
 # ---------------------------------------------------------------------------
 def _check_shift(*, staff, shift_date, session, exclude_shift_id=None):
     """Field errors for a shift, or {}."""
+    from queueing.services import session_end
     errors = {}
-    today = timezone.localdate()
+    now = timezone.localtime()
+    today = now.date()
     if session not in (Session.MORNING, Session.NIGHT):
         errors["session"] = "Session must be Morning or Night."
     if shift_date is None:
         errors["shift_date"] = "Date is required."
     elif shift_date < today:
         errors["shift_date"] = "Shifts can only be added for today or later."
+    elif session in (Session.MORNING, Session.NIGHT):
+        if session_end(shift_date, session) <= now:
+            errors["session"] = (
+                "Cannot assign a shift to a session that has already ended."
+            )
     if staff is not None and not staff.user.is_active:
         errors["staff"] = f"{staff.full_name} is deactivated. Reactivate them first."
     if errors or staff is None:
@@ -515,10 +522,12 @@ def remove_shift(*, removed_by, shift_id) -> None:
 
 
 def _get_shift_for_update(shift_id):
+    from queueing.services import session_end
     try:
         shift = Shift.objects.select_for_update().get(pk=shift_id)
     except Shift.DoesNotExist:
         raise ValidationError("Shift not found.")
-    if shift.shift_date < timezone.localdate():
-        raise ValidationError("Past shifts are kept as history and can't be changed.")
+    if session_end(shift.shift_date, shift.session) <= timezone.localtime():
+        raise ValidationError(
+            "Shifts from completed sessions cannot be changed or removed.")
     return shift

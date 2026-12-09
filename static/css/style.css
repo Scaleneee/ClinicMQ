@@ -908,3 +908,51 @@ a.cmq-tag-mc:hover { border-color: var(--cmq-ink); color: var(--cmq-ink); }
     line-height: 1.4;
     margin-top: 4px;
 }
+/* ---------- Error pages (templates/400, 403, 403_csrf, 404, 500) ---------- */
+.cmq-error-page { display: flex; justify-content: center; align-items: center; min-height: 100%; padding: 40px 16px 48px; }
+.cmq-error-card { width: 100%; max-width: 460px; text-align: center; }
+.cmq-error-brand { display: inline-block; font-size: 30px; margin-bottom: 28px; }
+.cmq-error-code {
+  font-family: var(--cmq-font-heading); font-size: 88px; font-weight: 700; line-height: 1;
+  letter-spacing: -2px; color: var(--cmq-line); margin: 0 0 -28px; user-select: none;
+}
+.cmq-error-card .cmq-auth-icon { position: relative; border: 4px solid var(--cmq-paper); width: 64px; height: 64px; }
+.cmq-error-card .cmq-auth-sub { margin-bottom: 20px; }
+.cmq-error-reason {
+  display: inline-flex; gap: 8px; align-items: baseline; text-align: left;
+  margin: 0 0 24px; padding: 10px 14px; border-radius: var(--cmq-radius);
+  background: var(--cmq-wash); color: var(--cmq-ink-soft); font-size: 15px;
+}
+.cmq-error-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 4px; }
+@media (max-width: 400px) {
+  .cmq-error-actions .btn { flex: 1 1 100%; }
+  .cmq-error-code { font-size: 72px; }
+}
+
+/* ---------- Loading cover (base.html #cmqLoading, static/js/loading.js) ---------- */
+.cmq-loading {
+  position: fixed; inset: 0; z-index: 2000;  /* above Bootstrap modals (1055) */
+  display: none; align-items: center; justify-content: center; padding: 16px;
+  background: rgba(255, 255, 255, 0); cursor: progress;
+  transition: background-color 0.2s ease;
+}
+.cmq-loading.is-active { display: flex; }  /* locks the screen at once, still see-through */
+.cmq-loading.is-visible { background: rgba(255, 255, 255, 0.75); }
+.cmq-loading-box {
+  min-width: 180px; max-width: 280px; padding: 22px 28px; text-align: center;
+  background: var(--cmq-paper); border: 1px solid var(--cmq-line); border-radius: var(--cmq-radius);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+  opacity: 0; transform: translateY(6px); transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.cmq-loading.is-visible .cmq-loading-box { opacity: 1; transform: none; }
+.cmq-spinner {
+  display: inline-block; width: 34px; height: 34px; margin-bottom: 10px;
+  border: 3px solid var(--cmq-line); border-top-color: var(--cmq-ink); border-radius: 50%;
+  animation: cmq-spin 0.8s linear infinite;
+}
+@keyframes cmq-spin { to { transform: rotate(360deg); } }
+.cmq-loading-text { margin: 0; font-weight: 600; }
+.cmq-loading-slow { display: none; margin: 8px 0 0; font-size: 14px; color: var(--cmq-muted); }
+.cmq-loading.is-slow .cmq-loading-slow { display: block; }
+@media (prefers-reduced-motion: reduce) { .cmq-spinner { animation-duration: 2s; } }
+@media print { .cmq-loading { display: none !important; } }

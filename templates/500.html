@@ -1,0 +1,8 @@
+{% extends "errors/_error_base.html" %}
+{# Rendered without a request: no user, no messages. Keep it to plain text and links. #}
+
+{% block title %}Something went wrong · ClinicMQ{% endblock %}
+{% block error_code %}500{% endblock %}
+{% block error_icon %}bi-tools{% endblock %}
+{% block error_title %}Something went wrong on our side{% endblock %}
+{% block error_text %}Sorry, the system ran into a problem. Your last action may not have been saved. Please wait a moment and try again.{% endblock %}

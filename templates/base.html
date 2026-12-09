@@ -31,11 +31,21 @@
 
   {% include "_confirm_modal.html" %}
 
+  {# Loading cover: locks the screen while the next page loads (static/js/loading.js) #}
+  <div class="cmq-loading" id="cmqLoading" role="status" aria-live="polite" aria-hidden="true">
+    <div class="cmq-loading-box">
+      <span class="cmq-spinner" aria-hidden="true"></span>
+      <p class="cmq-loading-text" id="cmqLoadingText">Loading…</p>
+      <p class="cmq-loading-slow">This is taking longer than usual. Please wait.</p>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   {# HTMX: live parts of a page refresh themselves (hx-get + hx-trigger="every 5s"). #}
   <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.4/dist/htmx.min.js"></script>
   <script src="{% asset 'js/confirm.js' %}"></script>
   <script src="{% asset 'js/password_toggle.js' %}"></script>
+  <script src="{% asset 'js/loading.js' %}"></script>
   {# Date boxes in dd/mm/yyyy (static/js/datepicker.js) #}
   <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
   <script src="{% asset 'js/datepicker.js' %}"></script>

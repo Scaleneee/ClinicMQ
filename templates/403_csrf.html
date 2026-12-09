@@ -1,0 +1,9 @@
+{% extends "errors/_error_base.html" %}
+{# Django shows this when a form's security token is missing or old (CSRF failure), #}
+{# e.g. a form left open for a long time, or submitted again after logging out. #}
+
+{% block title %}Page expired · ClinicMQ{% endblock %}
+{% block error_code %}403{% endblock %}
+{% block error_icon %}bi-clock-history{% endblock %}
+{% block error_title %}This page has expired{% endblock %}
+{% block error_text %}The form was open for too long, or you logged in or out in another tab. Nothing was saved. Go back, refresh the page and try again.{% endblock %}

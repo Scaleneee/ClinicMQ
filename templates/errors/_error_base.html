@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% comment %}
+  Shared layout for the error pages (400, 403, 403_csrf, 404, 500): the wordmark,
+  a big status code, a short reason and two buttons, with no navbar.
+  No navbar on purpose: 500.html is rendered without a request, so it cannot know
+  who is logged in, and the same plain layout keeps every error page alike.
+  Child templates fill: error_code, error_icon, error_title, error_text, error_actions (optional).
+{% endcomment %}
+
+{% block navbar %}{% endblock %}
+
+{% block main %}
+  <div class="cmq-error-page">
+    <div class="cmq-error-card">
+      <a class="cmq-wordmark cmq-error-brand" href="/">ClinicMQ</a>
+      <p class="cmq-error-code" aria-hidden="true">{% block error_code %}{% endblock %}</p>
+      <div class="cmq-auth-icon is-danger"><i class="bi {% block error_icon %}bi-exclamation-lg{% endblock %}"></i></div>
+      <h1 class="cmq-auth-title">{% block error_title %}{% endblock %}</h1>
+      <p class="cmq-auth-sub">{% block error_text %}{% endblock %}</p>
+      {% block error_reason %}{% endblock %}
+      <div class="cmq-error-actions">
+        {% block error_actions %}
+          <a class="btn btn-secondary" href="/" data-error-back><i class="bi bi-arrow-left"></i> Back</a>
+          <a class="btn btn-primary" href="/"><i class="bi bi-house"></i> Go to home</a>
+        {% endblock %}
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // "Back" returns to the previous page when there is one; otherwise it stays a link to home.
+  document.querySelectorAll("[data-error-back]").forEach(function (link) {
+    if (window.history.length > 1) {
+      link.addEventListener("click", function (event) { event.preventDefault(); window.history.back(); });
+    }
+  });
+</script>
+{% endblock %}

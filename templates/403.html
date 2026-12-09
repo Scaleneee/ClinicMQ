@@ -1,0 +1,11 @@
+{% extends "errors/_error_base.html" %}
+{# Shown for PermissionDenied. `exception` is the message the service raised, e.g. "Only admins can void bills." #}
+
+{% block title %}No access · ClinicMQ{% endblock %}
+{% block error_code %}403{% endblock %}
+{% block error_icon %}bi-lock{% endblock %}
+{% block error_title %}You don't have access to this page{% endblock %}
+{% block error_text %}Your account isn't allowed to open this page. If you think this is a mistake, please ask the clinic admin.{% endblock %}
+{% block error_reason %}
+  {% if exception %}<p class="cmq-error-reason"><i class="bi bi-info-circle"></i> {{ exception }}</p>{% endif %}
+{% endblock %}

@@ -531,3 +531,46 @@ def _get_shift_for_update(shift_id):
         raise ValidationError(
             "Shifts from completed sessions cannot be changed or removed.")
     return shift
+
+# ---------------------------------------------------------------------------
+# My Profile (Admin)
+# ---------------------------------------------------------------------------
+@transaction.atomic
+def update_admin_profile(*, updated_by, phone, email) -> Staff:
+    _require_admin(updated_by)
+
+    staff = Staff.objects.select_for_update().select_related("user").get(
+        user=updated_by
+    )
+
+    errors, data = _validate_staff_fields(
+        full_name=staff.full_name,
+        email=email,
+        role=staff.user.role,
+        phone=phone,
+        exclude_user_id=staff.user_id,
+    )
+
+    errors = {
+        field: message
+        for field, message in errors.items()
+        if field in ("phone", "email")
+    }
+
+    if errors:
+        raise ValidationError(errors)
+    staff.phone = data["phone"]
+    staff.save(update_fields=["phone"])
+    user = staff.user
+    user.email = data["email"]
+    user.username = data["email"]
+
+    try:
+        user.save(update_fields=["email", "username"])
+    except IntegrityError:
+        raise ValidationError({
+            "email": "This email address is already registered. "
+                     "Please use a different email address."
+        })
+
+    return staff

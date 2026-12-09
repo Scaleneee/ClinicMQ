@@ -18,9 +18,22 @@
   </div>
 
   <!-- Profile Information -->
-  <div class="cmq-card">
+  <form method="post" novalidate class="cmq-card">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="update_profile">
 
     <h2 class="cmq-section-title">Profile Information</h2>
+
+    {% if is_admin and profile_form.errors %}
+      <div class="cmq-alert cmq-alert-error" role="alert">
+        <i class="bi bi-exclamation-circle"></i>
+        <div class="cmq-alert-body">
+          <strong>Unable to update profile.</strong>
+          <div>Please correct the highlighted fields and try again.</div>
+          {{ profile_form.non_field_errors }}
+        </div>
+      </div>
+    {% endif %}
 
     <div class="row g-3">
 
@@ -35,13 +48,17 @@
       </div>
 
       <div class="col-md-6">
-        <div class="cmq-field">
-          <label>Email</label>
-          <input type="email"
-                 value="{{ staff.user.email }}"
-                 readonly
-                 class="form-control bg-light">
-        </div>
+        {% if is_admin %}
+          {% include "accounts/staff/_staff_field.html" with field=profile_form.email %}
+        {% else %}
+          <div class="cmq-field">
+            <label>Email</label>
+            <input type="email"
+                   value="{{ staff.user.email }}"
+                   readonly
+                   class="form-control bg-light">
+          </div>
+        {% endif %}
       </div>
 
       <div class="col-md-6">
@@ -55,13 +72,17 @@
       </div>
 
       <div class="col-md-6">
-        <div class="cmq-field">
-          <label>Phone</label>
-          <input type="text"
-                 value="{{ staff.phone }}"
-                 readonly
-                 class="form-control bg-light">
-        </div>
+        {% if is_admin %}
+          {% include "accounts/staff/_staff_field.html" with field=profile_form.phone %}
+        {% else %}
+          <div class="cmq-field">
+            <label>Phone</label>
+            <input type="text"
+                   value="{{ staff.phone }}"
+                   readonly
+                   class="form-control bg-light">
+          </div>
+        {% endif %}
       </div>
 
       {% if staff.user.role == "DOCTOR" %}
@@ -78,7 +99,15 @@
 
     </div>
 
-  </div>
+    {% if is_admin %}
+      <div class="d-flex gap-2 justify-content-end mt-3">
+        <button type="submit" class="btn btn-primary">
+          <i class="bi bi-check-lg"></i> Save Changes
+        </button>
+      </div>
+    {% endif %}
+
+  </form>
 
   <!-- Change Password -->
   <form method="post" novalidate class="cmq-card mt-4">

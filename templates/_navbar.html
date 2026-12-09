@@ -68,7 +68,7 @@
       <div class="cmq-drawer-foot">
         
       <div class="cmq-drawer-user">
-        {% if user.role == "DOCTOR" or user.role == "NURSE" %}
+        {% if user.role == "DOCTOR" or user.role == "NURSE" or user.role == "ADMIN" %}
           <a href="{% url 'staff_my_profile' %}"
             class="cmq-drawer-name"
             style="color: inherit; text-decoration: none;"

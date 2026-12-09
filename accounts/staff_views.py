@@ -17,7 +17,7 @@ from django.views.decorators.http import require_POST
 from . import services as acc
 from .decorators import role_required
 from .models import Session, Shift, Staff, User
-from .staff_forms import StaffForm, ShiftForm, StaffPasswordChangeForm
+from .staff_forms import StaffForm, ShiftForm, StaffProfileForm, StaffPasswordChangeForm
 
 STAFF_ROLES = ("NURSE", "DOCTOR", "ADMIN")
 
@@ -287,13 +287,22 @@ def shift_delete(request, pk):
 
 
 # ---------------------------------------------------------------------------
-# My Profile (Doctor and Nurse)
+# My Profile (Doctor, Nurse and Admin)
 # ---------------------------------------------------------------------------
-@role_required("DOCTOR", "NURSE")
+@role_required(*STAFF_ROLES)
 def staff_my_profile(request):
     staff = get_object_or_404(
         Staff.objects.select_related("user"),
         user=request.user
+    )
+
+    is_admin = request.user.role == User.Role.ADMIN
+
+    profile_form = StaffProfileForm(
+        initial={
+            "phone": staff.phone,
+            "email": staff.user.email,
+        }
     )
 
     password_form = StaffPasswordChangeForm(
@@ -304,11 +313,35 @@ def staff_my_profile(request):
         action = request.POST.get("action")
 
         if action == "update_profile":
-            messages.error(
-                request,
-                "Profile information is read-only. Please contact the administrator to update your details."
-            )
-            return redirect(request.path)
+            if not is_admin:
+                messages.error(
+                    request,
+                    "Profile information is read-only. Please contact the administrator to update your details."
+                )
+                return redirect(request.path)
+
+            profile_form = StaffProfileForm(request.POST)
+
+            if profile_form.is_valid():
+                try:
+                    acc.update_admin_profile(
+                        updated_by=request.user,
+                        phone=profile_form.cleaned_data["phone"],
+                        email=profile_form.cleaned_data["email"],
+                    )
+
+                except ValidationError as e:
+                    _add_service_errors(profile_form, e)
+
+                except PermissionDenied as e:
+                    messages.error(request, str(e))
+
+                else:
+                    messages.success(
+                        request,
+                        "Your profile has been updated successfully."
+                    )
+                    return redirect("staff_my_profile")
 
         elif action == "change_password":
             password_form = StaffPasswordChangeForm(
@@ -333,6 +366,8 @@ def staff_my_profile(request):
         "accounts/staff/staff_profile.html",
         {
             "staff": staff,
+            "profile_form": profile_form,
             "password_form": password_form,
+            "is_admin": is_admin,
         }
     )

@@ -173,6 +173,7 @@ class ShiftForm(forms.Form):
 
 class StaffProfileForm(forms.Form):
     phone = StaffForm.base_fields["phone"]
+    email = StaffForm.base_fields["email"]
 
     def clean_phone(self):
         return StaffForm.clean_phone(self)

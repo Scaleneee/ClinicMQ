@@ -303,18 +303,13 @@ def staff_my_profile(request):
         action = request.POST.get("action")
 
         if action == "update_profile":
-            profile_form = StaffProfileForm(request.POST)
+            messages.error(
+                request,
+                "Profile information is read-only. Please contact the administrator to update your details."
+            )
+            return redirect(request.path)
 
-            if profile_form.is_valid():
-                staff.phone = profile_form.cleaned_data["phone"]
-                staff.save(update_fields=["phone"])
-
-                messages.success(
-                    request,
-                    "Your profile has been updated successfully."
-                )
-
-                return redirect("staff_my_profile")
+            return redirect("staff_my_profile")
 
         elif action == "change_password":
             password_form = PasswordChangeForm(

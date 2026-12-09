@@ -1,0 +1,14 @@
+{% autoescape off %}Hi {{ name|default:"there" }}, your queue number {{ queue_no }} is coming up soon. Please make your way to the clinic.
+
+{% if ahead == 0 %}You're next in line.{% else %}{{ ahead }} patient{{ ahead|pluralize }} ahead of you.{% endif %}{% if doctor or session %}
+{% if doctor %}Dr. {{ doctor }}{% endif %}{% if doctor and session %} · {% endif %}{% if session %}{{ session }} session{% endif %}{% endif %}
+{% if waiting %}
+When you arrive, check in by scanning the QR code at the counter.
+{% endif %}
+Live queue: {{ status_url }}
+
+Can't make it? Please cancel your number from My queue or tell the counter, so the next patient can go in.
+
+--
+ClinicMQ · Clinic Management System with Online Queue
+{% endautoescape %}

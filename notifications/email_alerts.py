@@ -7,6 +7,9 @@ forgot-password email (Gmail SMTP in .env; printed in the runserver terminal wit
     queue_email_alert(email, subject, message)  send after the current database transaction
                                                 commits, in a background thread (queue alerts)
 
+Both take an optional html_message: the styled version, with `message` as the plain-text
+version for mail apps that don't show HTML.
+
 Rules:
 - A mail error never reaches the page: it is caught, logged and saved as "failed".
 - No email address: nothing is sent, saved as "skipped".
@@ -26,7 +29,7 @@ from .models import EmailLog
 logger = logging.getLogger(__name__)
 
 
-def send_email_alert(email, subject, message, patient_id=None):
+def send_email_alert(email, subject, message, patient_id=None, html_message=None):
     """Send one alert email now. Never raises; returns the saved EmailLog."""
     email = (email or "").strip()
     error = ""
@@ -35,7 +38,7 @@ def send_email_alert(email, subject, message, patient_id=None):
         logger.info("Alert email skipped (no email): %s", subject)
     else:
         try:
-            send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [email])
+            send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [email], html_message=html_message)
             status = EmailLog.Status.SENT
             logger.info("Alert email sent to %s: %s", email, subject)
         except Exception as e:  # SMTP, network or anything else: log it and carry on
@@ -79,14 +82,14 @@ def _start_worker():
             _worker.start()
 
 
-def _dispatch(email, subject, message, patient_id):
+def _dispatch(email, subject, message, patient_id, html_message):
     if settings.NOTIFY_ASYNC:
         _start_worker()
-        _jobs.put((email, subject, message, patient_id))
+        _jobs.put((email, subject, message, patient_id, html_message))
     else:
-        send_email_alert(email, subject, message, patient_id)
+        send_email_alert(email, subject, message, patient_id, html_message)
 
 
-def queue_email_alert(email, subject, message, patient_id=None):
+def queue_email_alert(email, subject, message, patient_id=None, html_message=None):
     """Send after the current transaction commits (nothing is sent if it rolls back)."""
-    transaction.on_commit(lambda: _dispatch(email, subject, message, patient_id))
+    transaction.on_commit(lambda: _dispatch(email, subject, message, patient_id, html_message))

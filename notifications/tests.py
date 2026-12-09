@@ -58,7 +58,7 @@ class QueueAlertTests(QueueTestCase):
         # 2. Turn is near: P1-P4 have 3 or fewer ahead, P5 (4 ahead) not yet
         for n in range(1, 5):
             self.assertIn(f"Hi P{n}, your queue number 00{n} is coming up soon. "
-                          "Please make your way to the clinic.", self.bodies(n))
+                          "Please make your way to the clinic.", self.bodies(n)[1])
         self.assertEqual(len(self.bodies(5)), 1)
 
         with self.captureOnCommitCallbacks(execute=True):
@@ -92,6 +92,35 @@ class QueueAlertTests(QueueTestCase):
         self.assertIn("Hi P5, your queue number 005 is coming up soon.", self.bodies(5)[-1])
         online.refresh_from_db()
         self.assertTrue(online.near_alert_sent)
+
+    def test_near_alert_is_a_styled_email(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            for n in range(1, 3):
+                self.walk_in(n, n)
+            online = self.take(3, now=at(9, 10))  # online, not checked in yet
+        near = [m for m in mail.outbox if m.to == ["p3@x.my"] and "coming up soon" in m.subject][0]
+        html, mime = near.alternatives[0]
+        self.assertEqual(mime, "text/html")
+        status_url = f"/queue/t/{online.public_token}/"
+        for part in ("Your turn is coming up", "Hi P3,", ">003<", "2 patients ahead of you",
+                     "Dr. Aisyah Rahman &middot; Morning session", "scanning the QR code at the counter",
+                     "View Live Queue", status_url):
+            self.assertIn(part, html)
+        self.assertNotIn("<style", html)
+        # Plain-text version for mail apps without HTML
+        for part in ("Hi P3, your queue number 003 is coming up soon.", "2 patients ahead of you.",
+                     "Live queue: http", status_url):
+            self.assertIn(part, near.body)
+        # The log keeps the plain text
+        self.assertIn("Hi P3, your queue number 003 is coming up soon.",
+                      EmailLog.objects.filter(email="p3@x.my", subject=near.subject).get().message)
+
+    def test_walk_in_near_alert_has_no_check_in_note(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.walk_in(1, 1)  # already checked in at the counter
+        near = [m for m in mail.outbox if "coming up soon" in m.subject][0]
+        self.assertIn("You're next in line", near.alternatives[0][0])
+        self.assertNotIn("scanning the QR code", near.alternatives[0][0])
 
     def test_login_email_wins_over_record_email(self):
         p = self.patient(1)

@@ -30,9 +30,12 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Max, Q
+from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Session
+from clinicmq.lan import lan_ip
 from accounts.services import doctor_on_duty
 from notifications.email_alerts import queue_email_alert
 
@@ -743,8 +746,17 @@ def _alert_email(patient):
     return patient.email or ""
 
 
-def _send_alert(patient, subject, message):
-    queue_email_alert(_alert_email(patient), subject, message, patient_id=patient.pk)
+def _send_alert(patient, subject, message, html_message=None):
+    queue_email_alert(_alert_email(patient), subject, message, patient_id=patient.pk,
+                      html_message=html_message)
+
+
+def _site_url():
+    """Start of links in alert emails: https://SITE_DOMAIN when deployed, else this computer's
+    Wi-Fi address on port 8000, so a phone on the same Wi-Fi can open it (like the QR codes)."""
+    if settings.SITE_DOMAIN:
+        return f"https://{settings.SITE_DOMAIN}"
+    return f"http://{lan_ip() or '127.0.0.1'}:8000"
 
 
 def _alert_issued(ticket):
@@ -768,17 +780,26 @@ def _alert_near_turns(date, session):
     candidates = QueueTicket.objects.filter(
         queue_date=date, session=session, status__in=(Status.WAITING, Status.CHECKED_IN),
         near_alert_sent=False,
-    ).select_related("patient__user")
+    ).select_related("patient__user", "doctor")
     for t in candidates:
         ahead = people_ahead(t)
         if ahead is None or ahead > threshold:
             continue
         QueueTicket.objects.filter(pk=t.pk).update(near_alert_sent=True)
+        context = {
+            "name": _alert_name(t.patient),
+            "queue_no": f"{t.queue_no:03d}",
+            "ahead": ahead,
+            "waiting": t.status == Status.WAITING,  # online, not checked in yet
+            "doctor": t.doctor.full_name if t.doctor else "",
+            "session": t.get_session_display(),
+            "status_url": _site_url() + reverse("queueing:ticket_status", args=[t.public_token]),
+        }
         _send_alert(
             t.patient,
             f"ClinicMQ: queue number {t.queue_no:03d} is coming up soon",
-            f"Hi {_alert_name(t.patient)}, your queue number {t.queue_no:03d} is coming up soon. "
-            f"Please make your way to the clinic.",
+            render_to_string("notifications/near_turn_email.txt", context),
+            html_message=render_to_string("notifications/near_turn_email.html", context),
         )
 
 

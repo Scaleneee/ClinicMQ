@@ -9,7 +9,6 @@ import datetime as dt
 
 from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
-from django.contrib.auth.forms import PasswordChangeForm
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -18,7 +17,7 @@ from django.views.decorators.http import require_POST
 from . import services as acc
 from .decorators import role_required
 from .models import Session, Shift, Staff, User
-from .staff_forms import ShiftForm, StaffForm, StaffProfileForm
+from .staff_forms import StaffForm, ShiftForm, StaffPasswordChangeForm
 
 STAFF_ROLES = ("NURSE", "DOCTOR", "ADMIN")
 
@@ -281,6 +280,7 @@ def shift_delete(request, pk):
          f"{name} removed from {day:%a %d %b}.")
     return redirect(_roster_url_for(day))
 
+
 # ---------------------------------------------------------------------------
 # My Profile (Doctor and Nurse)
 # ---------------------------------------------------------------------------
@@ -291,11 +291,7 @@ def staff_my_profile(request):
         user=request.user
     )
 
-    profile_form = StaffProfileForm(
-        initial={"phone": staff.phone}
-    )
-
-    password_form = PasswordChangeForm(
+    password_form = StaffPasswordChangeForm(
         user=request.user
     )
 
@@ -309,10 +305,8 @@ def staff_my_profile(request):
             )
             return redirect(request.path)
 
-            return redirect("staff_my_profile")
-
         elif action == "change_password":
-            password_form = PasswordChangeForm(
+            password_form = StaffPasswordChangeForm(
                 user=request.user,
                 data=request.POST
             )
@@ -334,7 +328,6 @@ def staff_my_profile(request):
         "accounts/staff/staff_profile.html",
         {
             "staff": staff,
-            "profile_form": profile_form,
             "password_form": password_form,
         }
     )

@@ -181,6 +181,12 @@ class StaffPasswordChangeForm(PasswordChangeForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.error_messages = self.error_messages.copy()
+        self.error_messages["password_incorrect"] = (
+            "The current password is incorrect."
+        )
+        self.fields["old_password"].label = "Current password"
+        self.fields["new_password2"].label = "Confirm new password"
 
         self.fields["old_password"].widget.render_value = True
         self.fields["new_password1"].widget.render_value = True
@@ -188,7 +194,7 @@ class StaffPasswordChangeForm(PasswordChangeForm):
 
         self.fields["new_password1"].help_text = (
             "<ul>"
-            "<li>Your new password must be different from your old password.</li>"
+            "<li>Your new password must be different from your current password.</li>"
             "<li>Your password must contain at least 8 characters.</li>"
             "<li>Your password can't be entirely numeric.</li>"
             "</ul>"

@@ -7,7 +7,7 @@
     <div>
       <p class="cmq-eyebrow">{% now "l, j F Y" %}</p>
       <h1 class="cmq-title">Weekly roster</h1>
-      <p class="cmq-subtitle">Who works each Morning and Night session. One doctor per session.</p>
+      <p class="cmq-subtitle">Weekly staff assignments for morning and night sessions.</p>
     </div>
     <div class="cmq-page-actions">
       {% if is_admin %}
@@ -62,10 +62,9 @@
     </table>
   </div>
 
-  <p class="cmq-hint mt-3">
-    <span class="cmq-chip cmq-chip-doctor">Dr.</span> doctor ·
-    <span class="cmq-chip">Nurse</span> nurse ·
-    <span class="cmq-chip cmq-chip-inactive">Deactivated</span> doesn't count as on duty
-    {% if is_admin %}· Past days can't be changed.{% endif %}
+  <p class="cmq-hint mt-3 d-flex align-items-center flex-wrap gap-2">
+    <span class="cmq-chip cmq-chip-doctor">Dr.</span> Doctor
+    <span class="cmq-chip ms-3">Nurse</span> Nurse
+    <span class="cmq-chip cmq-chip-warning ms-3">No doctor</span> No doctor assigned
   </p>
 {% endblock %}

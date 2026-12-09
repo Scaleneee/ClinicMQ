@@ -6,7 +6,7 @@
 <div class="cmq-narrow">
   <p class="cmq-eyebrow"><a href="{% if back_url %}{{ back_url }}{% else %}{% url 'roster' %}{% endif %}"><i class="bi bi-arrow-left"></i> Back</a></p>
   <h1 class="cmq-title">{% if shift %}Edit shift{% else %}Add shift{% endif %}</h1>
-  <p class="cmq-subtitle mb-4">Only one doctor per session. Each staff member can be assigned once per session per day.</p>
+  <p class="cmq-subtitle mb-4">One doctor per session. No duplicate shifts for any staff member.</p>
 
   {% if form.errors %}
     <div class="cmq-alert cmq-alert-error" role="alert">

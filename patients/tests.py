@@ -96,6 +96,19 @@ class EmailChangeTests(PatientTestCase):
         self.user.refresh_from_db(), self.p.refresh_from_db()
         self.assertEqual((self.user.email, self.user.username, self.p.email), ("new@x.my",) * 3)
 
+    def test_code_email_is_styled_with_text_version(self):
+        self.start("fresh@x.my")
+        msg = mail.outbox[-1]
+        code = self.code_from_email()
+        self.assertEqual(msg.subject, "Your ClinicMQ verification code")
+        self.assertIn(f"Hi {self.p.full_name.title()},", msg.body)
+        self.assertIn("expires in 10 minutes", msg.body)
+        html, mime = msg.alternatives[0]
+        self.assertEqual(mime, "text/html")
+        for text in ("Verify your new email", code, "fresh@x.my", "This code expires in 10 minutes",
+                     "Never share this code"):
+            self.assertIn(text, html)
+
     def test_needs_correct_password_and_unused_email(self):
         with self.assertRaises(ValidationError) as e:
             self.start(password="wrong")

@@ -1,0 +1,67 @@
+{% comment %}
+  HTML version of the change-email verification code (plain text: verify_code_email.txt).
+  Same card as the forgot-password and queue alert emails: tables and inline styles only.
+  Context: name, code ("123456"), new_email, minutes
+{% endcomment %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="x-apple-disable-message-reformatting">
+  <title>Your ClinicMQ verification code</title>
+</head>
+<body style="margin:0; padding:0; background-color:#f4f4f5;">
+  <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">Your verification code is {{ code }}. It expires in {{ minutes }} minutes.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;">
+    <tr>
+      <td align="center" style="padding:32px 12px;">
+        <!--[if mso]><table role="presentation" width="480" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+               style="max-width:480px; background-color:#ffffff; border:1px solid #e4e4e7; border-radius:8px; border-collapse:separate;">
+          {# Logo #}
+          <tr>
+            <td align="center" style="padding:24px 24px 20px; border-bottom:1px solid #e4e4e7;">
+              <span style="font-family:'Times New Roman', Times, Georgia, serif; font-size:28px; line-height:32px; color:#111111;">ClinicMQ</span><span style="font-family:Arial, Helvetica, sans-serif; font-size:11px; line-height:32px; color:#c0392b; padding-left:2px;">&#9679;</span>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 28px 8px; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:24px; color:#3f3f46;">
+              <p style="margin:0 0 8px; text-align:center; font-size:36px; line-height:44px;">&#9993;&#65039;</p>
+              <h1 style="margin:0 0 24px; text-align:center; font-family:Arial, Helvetica, sans-serif; font-size:22px; line-height:30px; font-weight:bold; color:#111111;">Verify your new email</h1>
+              <p style="margin:0 0 12px;">Hi {{ name|default:"there" }},</p>
+              <p style="margin:0 0 24px;">Enter this code in ClinicMQ to change your email to <strong style="color:#111111; word-break:break-all;">{{ new_email }}</strong>.</p>
+
+              {# The code, big #}
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                     style="background-color:#f4f4f5; border-radius:8px; border-collapse:separate;">
+                <tr>
+                  <td align="center" style="padding:20px 16px; font-family:Arial, Helvetica, sans-serif;">
+                    <p style="margin:0; font-size:13px; line-height:18px; color:#71717a;">Your verification code</p>
+                    <p style="margin:6px 0 2px; font-family:'Courier New', Courier, monospace; font-size:40px; line-height:48px; font-weight:bold; color:#111111; letter-spacing:8px; padding-left:8px;">{{ code }}</p>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:20px 0 24px; text-align:center; font-size:14px; line-height:20px; color:#52525b;">&#9201; This code expires in {{ minutes }} minutes.</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 28px 28px; border-top:1px solid #e4e4e7; font-family:Arial, Helvetica, sans-serif; font-size:13px; line-height:20px; color:#71717a;">
+              <p style="margin:0 0 6px;">Never share this code with anyone. ClinicMQ staff will never ask for it.</p>
+              <p style="margin:0;">Didn't request this? You can safely ignore this email. Your email won't change.</p>
+            </td>
+          </tr>
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;">
+          <tr>
+            <td align="center" style="padding:16px 12px 0; font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:18px; color:#a1a1aa;">
+              ClinicMQ &middot; Clinic Management System with Online Queue
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

@@ -17,6 +17,7 @@ from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, Validatio
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import Max, Q
+from django.template.loader import render_to_string
 from django.utils import timezone
 
 from .models import Patient
@@ -522,15 +523,15 @@ def start_email_change(*, user, new_email, password) -> dict:
         raise ValidationError(errors)
 
     code = f"{secrets.randbelow(10**6):06d}"
+    patient = getattr(user, "patient", None)
+    context = {
+        "name": patient.full_name.title() if patient else "",
+        "code": code, "new_email": new_email, "minutes": EMAIL_CODE_MINUTES,
+    }
     send_mail(
         subject="Your ClinicMQ verification code",
-        message=(
-            f"Your verification code is {code}\n\n"
-            f"Enter it in ClinicMQ to change your email to {new_email}. "
-            f"It expires in {EMAIL_CODE_MINUTES} minutes.\n\n"
-            "If you didn't ask for this, you can ignore this email.\n\n"
-            "ClinicMQ · Clinic Management System with Online Queue"
-        ),
+        message=render_to_string("patients/email/verify_code_email.txt", context),
+        html_message=render_to_string("patients/email/verify_code_email.html", context),
         from_email=None,
         recipient_list=[new_email],
     )

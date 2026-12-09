@@ -1,0 +1,14 @@
+{% autoescape off %}Verify your new email
+
+Hi {{ name|default:"there" }},
+
+Your verification code is {{ code }}
+
+Enter it in ClinicMQ to change your email to {{ new_email }}. It expires in {{ minutes }} minutes.
+
+Never share this code with anyone. ClinicMQ staff will never ask for it.
+Didn't request this? You can safely ignore this email. Your email won't change.
+
+--
+ClinicMQ · Clinic Management System with Online Queue
+{% endautoescape %}

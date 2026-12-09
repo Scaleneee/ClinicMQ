@@ -233,50 +233,7 @@ class StaffPasswordChangeForm(PasswordChangeForm):
     def clean(self):
         cleaned = super().clean()
 
-        errors = self.errors.as_data().get("new_password2", [])
-
-        for error in errors:
-            if error.code in (
-                "password_too_short",
-                "password_entirely_numeric",
-                "password_too_common",
-                "password_too_similar",
-            ):
-                self._errors["new_password2"].remove(
-                    error.messages[0]
-                )
-                self.add_error("new_password1", error)
-
-        if "new_password2" in self._errors:
-            if not self._errors["new_password2"]:
-                del self._errors["new_password2"]
-
         if self.has_error("new_password2", "password_mismatch"):
             self.fields["new_password2"].widget.render_value = False
 
         return cleaned
-
-    def validate_password_for_user(self, user, password_field_name="password2"):
-        password = self.cleaned_data.get(password_field_name)
-
-        if not password:
-            return
-
-        if user.check_password(password):
-            self.add_error(
-                password_field_name,
-                "New password must be different from your old password."
-            )
-            return
-
-        try:
-            validate_password(
-                password,
-                user=user,
-                password_validators=[
-                    MinimumLengthValidator(min_length=8),
-                    NumericPasswordValidator(),
-                ],
-            )
-        except ValidationError as error:
-            self.add_error(password_field_name, error)

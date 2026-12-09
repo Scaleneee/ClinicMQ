@@ -7,6 +7,7 @@ from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
+from clinicmq.lan import phone_host
 from patients.services import register_patient_account
 from queueing.services import get_todays_ticket, people_ahead
 
@@ -33,7 +34,8 @@ class PasswordResetView(auth_views.PasswordResetView):
     """Django's forgot-password view, plus an HTML version of the email.
 
     The link uses SITE_DOMAIN when it is set (the real domain when deployed), else the
-    address the page was opened on, and https whenever DEBUG is off.
+    address the page was opened on, with localhost swapped for this laptop's Wi-Fi IPv4
+    address (so the link also opens on a phone), and https whenever DEBUG is off.
     Same URL, templates and flow as django.contrib.auth.urls.
     """
 
@@ -44,7 +46,7 @@ class PasswordResetView(auth_views.PasswordResetView):
         # (Django's own version always takes them from the request).
         form.save(
             use_https=self.request.is_secure() or not settings.DEBUG,
-            domain_override=settings.SITE_DOMAIN or None,
+            domain_override=settings.SITE_DOMAIN or phone_host(self.request),
             token_generator=self.token_generator,
             from_email=self.from_email,
             email_template_name=self.email_template_name,

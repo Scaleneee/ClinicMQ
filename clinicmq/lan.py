@@ -1,4 +1,4 @@
-"""Links that a phone on the same Wi-Fi can open (used for QR codes).
+"""Links that a phone on the same Wi-Fi can open (used for QR codes and email links).
 
 A page opened as localhost would put "localhost" in its QR code, which means the
 phone itself. So when the page was opened on this computer, the QR code uses the
@@ -25,14 +25,21 @@ def lan_ip():
     return None if ip.startswith("127.") else ip
 
 
-def phone_url(request, path):
-    """Absolute URL for a QR code, with localhost swapped for the Wi-Fi address."""
+def phone_host(request):
+    """The page's host[:port], with localhost swapped for the Wi-Fi address.
+
+    127.0.0.1:8000 -> 172.20.10.2:8000; any other host is returned unchanged.
+    """
     from django.http.request import split_domain_port  # here, not at the top: settings.py imports this file
 
-    url = request.build_absolute_uri(path)
-    host, port = split_domain_port(request.get_host())
+    current = request.get_host()
+    host, port = split_domain_port(current)
     ip = lan_ip()
     if host in LOCAL_HOSTS and ip:
-        new_host = f"{ip}:{port}" if port else ip
-        url = url.replace(request.get_host(), new_host, 1)
-    return url
+        return f"{ip}:{port}" if port else ip
+    return current
+
+
+def phone_url(request, path):
+    """Absolute URL for a QR code, with localhost swapped for the Wi-Fi address."""
+    return request.build_absolute_uri(path).replace(request.get_host(), phone_host(request), 1)

@@ -608,6 +608,20 @@ class PasswordResetEmailTests(TestCase):
         url = self.reset_url(self.request_reset())
         self.assertTrue(url.startswith("https://clinicmq.example.com/accounts/reset/"), url)
 
+    @override_settings(DEBUG=True)  # the test runner forces DEBUG off; runserver has it on
+    @mock.patch("clinicmq.lan.lan_ip", return_value="192.168.1.23")
+    def test_localhost_link_uses_the_laptop_wifi_address(self, _ip):
+        msg = self.request_reset(HTTP_HOST="127.0.0.1:8000")
+        url = self.reset_url(msg)
+        self.assertTrue(url.startswith("http://192.168.1.23:8000/accounts/reset/"), url)
+        self.assertIn(url, msg.alternatives[0][0])  # button and "Copy this link" in the HTML too
+
+    @override_settings(DEBUG=True)
+    @mock.patch("clinicmq.lan.lan_ip", return_value=None)
+    def test_localhost_link_stays_when_offline(self, _ip):
+        url = self.reset_url(self.request_reset(HTTP_HOST="127.0.0.1:8000"))
+        self.assertTrue(url.startswith("http://127.0.0.1:8000/accounts/reset/"), url)
+
     def test_link_expires_after_30_minutes_and_still_resets(self):
         self.assertEqual(dj_settings.PASSWORD_RESET_TIMEOUT, 1800)
         url = self.reset_url(self.request_reset())

@@ -9,7 +9,7 @@ from django.contrib.auth.password_validation import (
 )
 
 import re
-
+from django.utils.safestring import mark_safe
 from django import forms
 from django.core.exceptions import ValidationError
 from .models import Session
@@ -181,24 +181,62 @@ class StaffPasswordChangeForm(PasswordChangeForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
         self.error_messages = self.error_messages.copy()
         self.error_messages["password_incorrect"] = (
             "The current password is incorrect."
         )
+
         self.fields["old_password"].label = "Current password"
         self.fields["new_password2"].label = "Confirm new password"
 
         self.fields["old_password"].widget.render_value = True
         self.fields["new_password1"].widget.render_value = True
-        self.fields["new_password2"].widget.render_value = False
+        self.fields["new_password2"].widget.render_value = True
 
-        self.fields["new_password1"].help_text = (
+        self.fields["new_password1"].help_text = mark_safe(
             "<ul>"
             "<li>Your new password must be different from your current password.</li>"
             "<li>Your password must contain at least 8 characters.</li>"
             "<li>Your password can't be entirely numeric.</li>"
             "</ul>"
         )
+
+    def validate_password_for_user(
+        self, user, password_field_name="password2"
+    ):
+        password = self.cleaned_data.get("new_password1")
+
+        if not password:
+            return
+
+        if user.check_password(password):
+            self.add_error(
+                "new_password1",
+                "New password must be different from your current password."
+            )
+            return
+
+        try:
+            validate_password(
+                password,
+                user=user,
+                password_validators=[
+                    MinimumLengthValidator(min_length=8),
+                    NumericPasswordValidator(),
+                ],
+            )
+
+        except ValidationError as error:
+            self.add_error("new_password1", error)
+
+    def clean(self):
+        cleaned = super().clean()
+
+        if self.has_error("new_password2", "password_mismatch"):
+            self.fields["new_password2"].widget.render_value = False
+
+        return cleaned
 
     def validate_password_for_user(self, user, password_field_name="password2"):
         password = self.cleaned_data.get(password_field_name)

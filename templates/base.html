@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {# Stop iPhone turning IC and phone examples into tap-to-call links. #}
   <meta name="format-detection" content="telephone=no">
+  {# HTMX live refreshes give up after 10 s, so a stuck server shows "Connection lost" (live_status.js) #}
+  <meta name="htmx-config" content='{"timeout": 10000}'>
   <title>{% block title %}ClinicMQ{% endblock %}</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -31,6 +33,13 @@
 
   {% include "_confirm_modal.html" %}
 
+  {# Shown when a live refresh fails (static/js/live_status.js) #}
+  <div class="cmq-live-lost" id="cmqLiveLost" role="alert" hidden>
+    <i class="bi bi-wifi-off" aria-hidden="true"></i>
+    <div><strong>Connection lost. Retrying…</strong> <span id="cmqLiveLostSince"></span>
+      This screen may be out of date.</div>
+  </div>
+
   {# Loading cover: locks the screen while the next page loads (static/js/loading.js) #}
   <div class="cmq-loading" id="cmqLoading" role="status" aria-live="polite" aria-hidden="true">
     <div class="cmq-loading-box">
@@ -46,6 +55,7 @@
   <script src="{% asset 'js/confirm.js' %}"></script>
   <script src="{% asset 'js/password_toggle.js' %}"></script>
   <script src="{% asset 'js/loading.js' %}"></script>
+  <script src="{% asset 'js/live_status.js' %}"></script>
   {# Date boxes in dd/mm/yyyy (static/js/datepicker.js) #}
   <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
   <script src="{% asset 'js/datepicker.js' %}"></script>

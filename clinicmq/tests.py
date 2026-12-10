@@ -43,3 +43,11 @@ class LoadingCoverTests(SimpleTestCase):
         page = self.client.get("/")
         self.assertContains(page, 'id="cmqLoading"')
         self.assertContains(page, "js/loading.js")
+
+    def test_live_screens_warn_when_the_connection_is_lost(self):
+        page = self.client.get("/")
+        self.assertContains(page, 'id="cmqLiveLost"')
+        self.assertContains(page, "Connection lost. Retrying")
+        self.assertContains(page, "js/live_status.js")
+        self.assertContains(page, '"timeout": 10000')  # a hanging refresh counts as failed
+

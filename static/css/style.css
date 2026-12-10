@@ -956,3 +956,16 @@ a.cmq-tag-mc:hover { border-color: var(--cmq-ink); color: var(--cmq-ink); }
 .cmq-loading.is-slow .cmq-loading-slow { display: block; }
 @media (prefers-reduced-motion: reduce) { .cmq-spinner { animation-duration: 2s; } }
 @media print { .cmq-loading { display: none !important; } }
+
+/* ---------- "Connection lost" bar for live screens (base.html #cmqLiveLost, live_status.js) ---------- */
+.cmq-live-lost {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 1090;
+  display: flex; gap: 10px; align-items: flex-start;
+  width: calc(100% - 32px); max-width: 520px; padding: 12px 16px;
+  background: var(--cmq-red-wash); color: var(--cmq-ink); font-size: 15px; line-height: 1.45;
+  border: 1px solid var(--cmq-red); border-radius: var(--cmq-radius);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+.cmq-live-lost[hidden] { display: none; }
+.cmq-live-lost .bi { color: var(--cmq-red); font-size: 20px; line-height: 1.1; }
+@media print { .cmq-live-lost { display: none !important; } }

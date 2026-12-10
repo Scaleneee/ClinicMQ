@@ -1,0 +1,18 @@
+{% extends "notifications/_alert_email_base.html" %}
+{% comment %}
+  "Your queue number is 005" email, sent when a number is issued (online or walk-in).
+  Plain-text version: issued_email.txt.
+  Context: name, queue_no, ahead, waiting (online, not checked in yet), doctor, session, status_url
+{% endcomment %}
+
+{% block title %}Your queue number is {{ queue_no }}{% endblock %}
+{% block preheader %}Your queue number is {{ queue_no }}. {% if ahead == 0 %}You're next in line.{% else %}{{ ahead }} patient{{ ahead|pluralize }} ahead of you.{% endif %}{% endblock %}
+{% block icon %}&#127915;{% endblock %}
+{% block heading %}You're in the queue{% endblock %}
+{% block intro %}Your ClinicMQ queue number is ready. We'll email you again when your turn is near.{% endblock %}
+{% block box_note %}{% if ahead == 0 %}You're next in line{% else %}{{ ahead }} patient{{ ahead|pluralize }} ahead of you{% endif %}{% endblock %}
+{% block after_box %}
+  {% if waiting %}
+    <p style="margin:20px 0 0; text-align:center; font-size:14px; line-height:20px; color:#52525b;">&#128205; When you arrive, check in by scanning the QR code on the waiting-room screen, or ask at the counter.</p>
+  {% endif %}
+{% endblock %}

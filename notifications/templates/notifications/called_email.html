@@ -1,0 +1,19 @@
+{% extends "notifications/_alert_email_base.html" %}
+{% comment %}
+  "Queue number 005 is being called" email, sent once when the patient is called.
+  Plain-text version: called_email.txt.
+  Context: name, queue_no, doctor, session, status_url, miss_min (minutes before a no-show)
+{% endcomment %}
+
+{% block title %}It's your turn{% endblock %}
+{% block preheader %}Queue number {{ queue_no }} is being called now. Please proceed to the consultation room.{% endblock %}
+{% block icon %}&#128227;{% endblock %}
+{% block heading %}It's your turn{% endblock %}
+{% block intro %}Your queue number is being called now. Please proceed to the consultation room{% if doctor %} to see Dr. {{ doctor }}{% endif %}.{% endblock %}
+{% block box_label %}Now calling{% endblock %}
+{% block box_note %}Please go to the consultation room{% endblock %}
+{% block after_box %}
+  <p style="margin:20px 0 0; text-align:center; font-size:14px; line-height:20px; color:#52525b;">&#9201; Please come in within {{ miss_min }} minute{{ miss_min|pluralize }}, or your number will be marked as missed.</p>
+{% endblock %}
+{% block button_hint %}Your number is on the live queue screen now.{% endblock %}
+{% block footer_note %}Can't come in? Please tell the counter, so the next patient can go in.{% endblock %}

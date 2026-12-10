@@ -1,0 +1,11 @@
+{% autoescape off %}Hi {{ name|default:"there" }}, queue number {{ queue_no }} is now being called. Please proceed to the consultation room{% if doctor %} to see Dr. {{ doctor }}{% endif %}.
+
+Please come in within {{ miss_min }} minute{{ miss_min|pluralize }}, or your number will be marked as missed.
+
+Live queue: {{ status_url }}
+
+Can't come in? Please tell the counter, so the next patient can go in.
+
+--
+ClinicMQ · Clinic Management System with Online Queue
+{% endautoescape %}

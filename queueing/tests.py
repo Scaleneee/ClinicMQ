@@ -453,6 +453,32 @@ class DoctorConsoleTests(ScreenTestCase):
         self.assertContains(self.post("call_next"), "Patient 001 has been called")
         self.assertContains(self.post("no_show", a), "001 marked as missed.")
 
+    def test_console_says_when_the_called_patient_was_missed(self):  # R8
+        self.check_in(self.take(1, now=at(9, 30)), at(9, 40))
+        self.check_in(self.take(2, now=at(9, 31)), at(9, 41))
+        self.login(self.doctor_user)
+        self.post("call_next")                                      # 001 called at 10:00 AM
+        self.assertNotContains(self.client.get(reverse("queueing:console")), "marked as missed")
+
+        self.set_time(10, 3)                                        # 3 minutes later, no Start
+        page = self.client.get(reverse("queueing:console_live"))   # the 5-second refresh
+        self.assertContains(page, "001 · P1")
+        self.assertContains(page, "didn't come in when called at 10:00 AM, so they were marked as missed")
+        self.assertContains(page, "No one with you")
+
+        self.post("call_next")                                      # the notice goes once 002 is called
+        self.assertNotContains(self.client.get(reverse("queueing:console")), "marked as missed")
+
+    def test_console_says_when_a_second_miss_cancels(self):  # R8
+        t = self.check_in(self.take(1, now=at(9, 30)), at(9, 40))
+        q.call_next(called_by=self.nurse, now=at(9, 50))
+        q.mark_no_show(marked_by=self.nurse, ticket_id=t.pk, now=at(9, 52))
+        self.check_in(t, at(9, 53))                                 # rejoins once
+        q.call_next(called_by=self.nurse, now=at(9, 54))
+        self.login(self.doctor_user)
+        page = self.client.get(reverse("queueing:console"))        # 10:00, over 3 minutes: 2nd miss
+        self.assertContains(page, "This was their second miss, so the number was cancelled.")
+
     def test_patients_cannot_open_console(self):
         self.patient(1)
         self.login(self.users[1])

@@ -302,6 +302,7 @@ def _console_context():
         "serving": serving,
         "line": line,
         "next_ticket": line[0] if line else None,
+        "missed": None if serving else q.last_call_missed(o["date"], o["session"]),
         "stats": q.doctor_stats(o["date"], o["session"]),
         "miss_timeout_min": setting.miss_timeout_min,
     }

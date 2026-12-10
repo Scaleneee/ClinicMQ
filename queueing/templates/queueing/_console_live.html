@@ -5,6 +5,22 @@
      hx-trigger="every 5s [!document.querySelector('.modal.show')]"
      hx-swap="outerHTML">
 
+  {# The last call ended in a miss (3-minute timeout or No show): say so until the next call #}
+  {% if missed %}
+    <div class="cmq-alert cmq-alert-warning" role="status">
+      <i class="bi bi-person-x"></i>
+      <div class="cmq-alert-body">
+        <strong>{{ missed.queue_no|queue_no }} · {{ missed.patient.full_name|title }}</strong>
+        {% if missed.status == "CANCELLED" %}
+          didn't come in when called at {{ missed.called_at|time:"g:i A" }}. This was their second miss, so the number was cancelled.
+        {% else %}
+          didn't come in when called at {{ missed.called_at|time:"g:i A" }}, so they were marked as missed.
+          They can check in again once and will go after the next patients.
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
   {# Small stats #}
   <div class="cmq-stats cmq-stats-sm mb-4">
     <div class="cmq-stat"><div class="cmq-stat-label">Waiting</div><div class="cmq-stat-value">{{ stats.waiting }}</div></div>

@@ -524,6 +524,21 @@ def now_serving(date, session):
     ).first()
 
 
+def last_call_missed(date, session):
+    """The ticket called most recently this session, if that call ended in a miss, else None.
+
+    For the doctor console: a call that times out (R8, after miss_timeout_min) is marked
+    missed in the background, so the console says so instead of just going quiet.
+    Shown until the next patient is called. A 2nd miss cancels the ticket (miss_count 2).
+    """
+    last = (QueueTicket.objects.filter(queue_date=date, session=session, called_at__isnull=False)
+            .select_related("patient").order_by("-called_at").first())
+    if last and (last.status == Status.MISSED or
+                 (last.status == Status.CANCELLED and last.miss_count >= 2)):
+        return last
+    return None
+
+
 def people_ahead(ticket):
     """How many patients will be called before this ticket, or None if it isn't in line.
 

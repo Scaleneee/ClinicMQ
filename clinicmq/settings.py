@@ -91,7 +91,6 @@ DATABASES = {
 
 
 # Auth
-
 AUTH_USER_MODEL = "accounts.User"
 AUTHENTICATION_BACKENDS = ["accounts.backends.EmailBackend"]  # log in with email
 LOGIN_URL = "login"

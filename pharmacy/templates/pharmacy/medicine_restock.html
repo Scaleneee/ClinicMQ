@@ -28,7 +28,18 @@
       <dt>Current expiry</dt><dd>{{ medicine.expiry_date|date:"j M Y" }}</dd>
     </dl>
     {% include "_field.html" with field=form.add_quantity %}
-    {% include "_field.html" with field=form.expiry_date optional=True %}
+    {% if expired %}
+      {% include "_field.html" with field=form.expiry_date %}
+    {% elif form.expiry_date.errors %}
+      <div class="cmq-error">{{ form.expiry_date.errors }}</div>
+    {% endif %}
+    <div class="mb-3">
+      <label class="cmq-check">
+        {{ form.confirmed }}
+        {{ form.confirmed.label }}
+      </label>
+      {% if form.confirmed.errors %}<div class="cmq-error">{{ form.confirmed.errors }}</div>{% endif %}
+    </div>
     <div class="d-flex gap-2 justify-content-end">
       <a class="btn btn-secondary" href="{% url 'pharmacy:medicine_list' %}">Cancel</a>
       <button type="submit" class="btn btn-success"><i class="bi bi-box-seam"></i> Restock</button>

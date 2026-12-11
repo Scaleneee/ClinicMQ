@@ -25,6 +25,6 @@ class MedicineForm(forms.Form):
 
 class RestockForm(forms.Form):
     add_quantity = forms.IntegerField(label="Add quantity", widget=forms.NumberInput(attrs={"min": "1", "autofocus": True}))
-    expiry_date = forms.DateField(label="New expiry date", required=False,
-                                  widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-                                  help_text="The new stock's expiry date. Leave empty to keep the current one.")
+    expiry_date = forms.DateField(label="New Expiry Date", required=False,
+                                  widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    confirmed = forms.BooleanField(required=False)

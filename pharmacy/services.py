@@ -138,6 +138,8 @@ def _clean(data, *, medicine=None):
         errors["name"] = "Name is required."
     elif len(name) > 100:
         errors["name"] = "Name must be at most 100 characters."
+    elif name[0].isdigit():
+        errors["name"] = "Medicine name cannot start with a number."
     elif not ("A" <= name[0].upper() <= "Z"):
         errors["name"] = "Invalid name: it must start with a letter (A-Z), e.g. Paracetamol 500mg."
     else:
@@ -150,10 +152,14 @@ def _clean(data, *, medicine=None):
         errors["category"] = "Category is required."
     elif len(category) > 50:
         errors["category"] = "Category must be at most 50 characters."
+    elif medicine is None and not any(char.isalpha() for char in category):
+        errors["category"] = "Enter a category with at least one letter, e.g. Analgesic."
     if not unit:
         errors["unit"] = "Unit is required, e.g. tablets or bottles."
     elif len(unit) > 20:
         errors["unit"] = "Unit must be at most 20 characters."
+    elif medicine is None and not any(char.isalpha() for char in unit):
+        errors["unit"] = "Enter a unit with at least one letter, e.g. tablets or bottles."
 
     try:
         price = Decimal(str(data.get("unit_price"))).quantize(Decimal("0.01"))
@@ -169,6 +175,8 @@ def _clean(data, *, medicine=None):
     quantity = _as_int(data.get("quantity"))
     if quantity is None:
         errors["quantity"] = "Enter the quantity in stock."
+    elif medicine is None and quantity < 1:
+        errors["quantity"] = "Quantity in stock must be at least 1 when adding a medicine."
     elif quantity < 0:
         errors["quantity"] = "Quantity can't be negative."
     elif quantity > MAX_QUANTITY:

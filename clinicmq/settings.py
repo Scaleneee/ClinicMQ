@@ -73,7 +73,10 @@ TEMPLATES = [
 WSGI_APPLICATION = "clinicmq.wsgi.application"
 
 
-# Database: Supabase Postgres (Session pooler). Values come from DB_* in .env.
+# Database: Supabase Postgres. Values come from DB_* in .env.
+DB_HOST = os.environ.get("DB_HOST", "")
+DB_PORT = os.environ.get("DB_PORT")
+DB_TRANSACTION_POOLER = DB_HOST.endswith(".pooler.supabase.com") and DB_PORT == "6543"
 
 DATABASES = {
     "default": {
@@ -81,11 +84,11 @@ DATABASES = {
         "NAME": os.environ.get("DB_NAME"),
         "USER": os.environ.get("DB_USER"),
         "PASSWORD": os.environ.get("DB_PASSWORD"),
-        "HOST": os.environ.get("DB_HOST"),
-        "PORT": os.environ.get("DB_PORT"),
-        "OPTIONS": {"sslmode": "require"},
-        "CONN_MAX_AGE": 60,
-        "CONN_HEALTH_CHECKS": True,
+        "HOST": DB_HOST,
+        "PORT": DB_PORT,
+        "OPTIONS": {"sslmode": "require", "prepare_threshold": None},
+        "CONN_MAX_AGE": 0,
+        "DISABLE_SERVER_SIDE_CURSORS": DB_TRANSACTION_POOLER,
     }
 }
 

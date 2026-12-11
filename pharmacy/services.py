@@ -233,28 +233,41 @@ def update_medicine(*, updated_by, medicine_id, **data):
 
 
 @transaction.atomic
-def restock_medicine(*, restocked_by, medicine_id, add_quantity, expiry_date=None):
-    """Add new stock. A new expiry date replaces the old one (needed if the stock has expired)."""
+def restock_medicine(*, restocked_by, medicine_id, add_quantity, expiry_date=None,
+                     confirmed=False, expected_expired=None):
+    """Add matching stock or replace expired stock with a new batch."""
     _nurse_of(restocked_by, "restock medicines")
     medicine = _get_for_update(medicine_id)
     today = timezone.localdate()
+    expired = medicine.expiry_date <= today
+    if expected_expired is not None and expired != expected_expired:
+        raise ValidationError("The stock changed. Reload this page and verify the current stock.")
     errors = {}
     added = _as_int(add_quantity)
     if added is None or added <= 0:
         errors["add_quantity"] = "Enter how many to add (more than 0)."
-    elif medicine.quantity + added > MAX_QUANTITY:
+    elif added + (0 if expired else medicine.quantity) > MAX_QUANTITY:
         errors["add_quantity"] = "That's more stock than the system allows."
-    if expiry_date:
-        if expiry_date <= today:
+    if expired:
+        if expiry_date is None:
+            errors["expiry_date"] = "The current stock has expired. Enter the new stock's expiry date."
+        elif expiry_date <= today:
             errors["expiry_date"] = "Expiry date must be in the future."
-    elif medicine.expiry_date <= today:
-        errors["expiry_date"] = "The current stock has expired. Enter the new stock's expiry date."
+    elif expiry_date is not None:
+        errors["expiry_date"] = "Only expired medicine can receive a new expiry date."
+    if not confirmed:
+        errors["confirmed"] = (
+            "Confirm that you removed the expired stock."
+            if expired else "Confirm that the incoming stock has the same expiry date."
+        )
     if errors:
         raise ValidationError(errors)
 
-    medicine.quantity += added
-    if expiry_date:
+    if expired:
+        medicine.quantity = added
         medicine.expiry_date = expiry_date
+    else:
+        medicine.quantity += added
     medicine.save(update_fields=["quantity", "expiry_date"])
     return medicine
 

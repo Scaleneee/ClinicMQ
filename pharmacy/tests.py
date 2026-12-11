@@ -117,8 +117,8 @@ class MedicineCrudTests(PharmacyTestCase):
 
     def test_restock(self):
         m = ps.restock_medicine(restocked_by=self.nurse.user, medicine_id=self.syrup.pk, add_quantity="20",
-                                expiry_date=NEXT_YEAR)
-        self.assertEqual((m.quantity, m.expiry_date), (25, NEXT_YEAR))
+                                confirmed=True)
+        self.assertEqual((m.quantity, m.expiry_date), (25, self.syrup.expiry_date))
         with self.assertRaises(ValidationError):
             ps.restock_medicine(restocked_by=self.nurse.user, medicine_id=self.syrup.pk, add_quantity=0)
 
@@ -285,13 +285,35 @@ class RestockPageTests(PharmacyTestCase):
     def test_restock_page(self):
         self.client.force_login(self.nurse.user)
         url = f"/pharmacy/{self.syrup.pk}/restock/"
-        self.assertContains(self.client.get(url), "5 bottles")
-        self.assertRedirects(self.client.post(url, {"add_quantity": "30", "expiry_date": ""}), "/pharmacy/")
+        page = self.client.get(url)
+        self.assertContains(page, "5 bottles")
+        self.assertContains(page, "same expiry date")
+        self.assertNotContains(page, 'name="expiry_date"')
+        page = self.client.post(url, {"add_quantity": "30", "expiry_date": NEXT_YEAR.isoformat()})
+        self.assertContains(page, "Only expired medicine can receive a new expiry date.")
+        self.assertContains(page, "Confirm that the incoming stock has the same expiry date.")
+        self.assertRedirects(self.client.post(url, {"add_quantity": "30", "confirmed": "on"}), "/pharmacy/")
+        old_expiry = self.syrup.expiry_date
         self.syrup.refresh_from_db()
-        self.assertEqual(self.syrup.quantity, 35)
+        self.assertEqual((self.syrup.quantity, self.syrup.expiry_date), (35, old_expiry))
+
+    def test_expired_restock_replaces_stock(self):
+        self.client.force_login(self.nurse.user)
+        Medicine.objects.filter(pk=self.syrup.pk).update(expiry_date=TODAY)
+        url = f"/pharmacy/{self.syrup.pk}/restock/"
+        page = self.client.get(url)
+        self.assertContains(page, "New Quantity")
+        self.assertContains(page, 'name="expiry_date"')
+        self.assertContains(page, "I confirm that I physically removed the expired stock.")
         page = self.client.post(url, {"add_quantity": "0", "expiry_date": TODAY.isoformat()})
         self.assertContains(page, "Enter how many to add")
         self.assertContains(page, "Expiry date must be in the future.")
+        self.assertContains(page, "Confirm that you removed the expired stock.")
+        self.assertRedirects(self.client.post(url, {
+            "add_quantity": "12", "expiry_date": NEXT_YEAR.isoformat(), "confirmed": "on",
+        }), "/pharmacy/")
+        self.syrup.refresh_from_db()
+        self.assertEqual((self.syrup.quantity, self.syrup.expiry_date), (12, NEXT_YEAR))
 
 
 class DeletePageTests(PharmacyTestCase):

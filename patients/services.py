@@ -457,19 +457,29 @@ def patient_visits(patient):
 
 
 # ---------------------------------------------------------------------------
-# Delete (admin) - blocked once the patient has any queue ticket
+# Delete (admin) - blocked once the patient has a real visit
 # ---------------------------------------------------------------------------
+# Tickets that never became a visit: removed together with the patient.
+UNUSED_TICKET_STATUSES = ("CANCELLED", "EXPIRED")
+
+
+def _unused_tickets(patient):
+    return patient.queue_tickets.filter(status__in=UNUSED_TICKET_STATUSES, consultation__isnull=True)
+
+
 def can_delete_patient(patient) -> bool:
-    return not patient.queue_tickets.exists()
+    """True if every ticket of the patient was cancelled or expired without a consultation."""
+    return not patient.queue_tickets.exclude(pk__in=_unused_tickets(patient)).exists()
 
 
 @transaction.atomic
 def delete_patient(*, deleted_by, patient_id) -> None:
     """Delete a patient registered by mistake.
 
-    Blocked if the patient has any queue ticket (visits lead to consultations,
-    prescriptions and bills). A linked PATIENT login is deleted too, since it is
-    useless without the record; the person can simply register again.
+    Blocked if the patient has a visit: any ticket that is open, completed or has a
+    consultation (visits lead to consultations, prescriptions and bills). Cancelled
+    or expired tickets are deleted with the patient. A linked PATIENT login is deleted
+    too, since it is useless without the record; the person can simply register again.
     """
     if not deleted_by.is_authenticated or deleted_by.role != "ADMIN":
         raise PermissionDenied("Only admins can delete patients.")
@@ -481,6 +491,7 @@ def delete_patient(*, deleted_by, patient_id) -> None:
         raise ValidationError("This patient has visits and cannot be deleted.")
 
     user = patient.user
+    _unused_tickets(patient).delete()  # QueueTicket.patient is PROTECT
     patient.delete()
     if user is not None and user.role == "PATIENT":
         user.delete()

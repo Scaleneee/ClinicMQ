@@ -65,11 +65,24 @@ class DeleteTests(PatientTestCase):
         self.assertFalse(Patient.objects.exists())
         self.assertFalse(User.objects.filter(pk=user_id).exists())
 
-    def test_blocked_once_patient_has_a_ticket(self):
+    def test_cancelled_and_expired_tickets_do_not_block(self):
         p = self.make_patient(1)
-        self.add_ticket(p, "CANCELLED")
-        with self.assertRaisesMessage(ValidationError, "has visits and cannot be deleted"):
-            ps.delete_patient(deleted_by=self.admin, patient_id=p.pk)
+        self.add_ticket(p, "CANCELLED", no=1)
+        self.add_ticket(p, "EXPIRED", no=2)
+        self.assertTrue(ps.can_delete_patient(p))
+        ps.delete_patient(deleted_by=self.admin, patient_id=p.pk)
+        self.assertFalse(Patient.objects.exists())
+        self.assertFalse(QueueTicket.objects.exists())
+
+    def test_blocked_once_patient_has_a_visit(self):
+        for n, status in enumerate(("COMPLETED", "WAITING", "IN_CONSULTATION", "MISSED"), start=1):
+            p = self.make_patient(n)
+            self.add_ticket(p, "CANCELLED", no=n * 10)
+            self.add_ticket(p, status, no=n * 10 + 1)
+            self.assertFalse(ps.can_delete_patient(p), status)
+            with self.assertRaisesMessage(ValidationError, "has visits and cannot be deleted"):
+                ps.delete_patient(deleted_by=self.admin, patient_id=p.pk)
+            self.assertEqual(p.queue_tickets.count(), 2)  # nothing removed
 
     def test_only_admin_can_delete(self):
         p = self.make_patient(1)

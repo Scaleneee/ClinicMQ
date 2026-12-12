@@ -774,16 +774,35 @@ def _site_url():
     return f"http://{lan_ip() or '127.0.0.1'}:8000"
 
 
+def _ticket_email_context(t, **extra):
+    """What every queue alert email shows about the ticket."""
+    return {
+        "name": _alert_name(t.patient),
+        "queue_no": f"{t.queue_no:03d}",
+        "doctor": t.doctor.full_name if t.doctor else "",
+        "session": t.get_session_display(),
+        "status_url": _site_url() + reverse("queueing:ticket_status", args=[t.public_token]),
+        **extra,
+    }
+
+
+def _send_templated_alert(ticket, subject, template, context):
+    """Send notifications/<template>.txt with its styled .html version."""
+    _send_alert(
+        ticket.patient, subject,
+        render_to_string(f"notifications/{template}.txt", context),
+        html_message=render_to_string(f"notifications/{template}.html", context),
+    )
+
+
 def _alert_issued(ticket):
     """1. Queue number issued (online or walk-in)."""
-    ahead = people_ahead(ticket) or 0
-    there = "There is 1 patient" if ahead == 1 else f"There are {ahead} patients"
-    _send_alert(
-        ticket.patient,
-        f"ClinicMQ: your queue number is {ticket.queue_no:03d}",
-        f"Hi {_alert_name(ticket.patient)}, your ClinicMQ queue number is {ticket.queue_no:03d}. "
-        f"{there} ahead of you. We will message you when your turn is near.",
+    context = _ticket_email_context(
+        ticket, ahead=people_ahead(ticket) or 0,
+        waiting=ticket.status == Status.WAITING,  # online, not checked in yet
     )
+    _send_templated_alert(ticket, f"ClinicMQ: your queue number is {ticket.queue_no:03d}",
+                          "issued_email", context)
 
 
 def _alert_near_turns(date, session):
@@ -801,31 +820,13 @@ def _alert_near_turns(date, session):
         if ahead is None or ahead > threshold:
             continue
         QueueTicket.objects.filter(pk=t.pk).update(near_alert_sent=True)
-        context = {
-            "name": _alert_name(t.patient),
-            "queue_no": f"{t.queue_no:03d}",
-            "ahead": ahead,
-            "waiting": t.status == Status.WAITING,  # online, not checked in yet
-            "doctor": t.doctor.full_name if t.doctor else "",
-            "session": t.get_session_display(),
-            "status_url": _site_url() + reverse("queueing:ticket_status", args=[t.public_token]),
-        }
-        _send_alert(
-            t.patient,
-            f"ClinicMQ: queue number {t.queue_no:03d} is coming up soon",
-            render_to_string("notifications/near_turn_email.txt", context),
-            html_message=render_to_string("notifications/near_turn_email.html", context),
-        )
+        context = _ticket_email_context(t, ahead=ahead, waiting=t.status == Status.WAITING)
+        _send_templated_alert(t, f"ClinicMQ: queue number {t.queue_no:03d} is coming up soon",
+                              "near_turn_email", context)
 
 
 def _alert_called(ticket):
     """3. Called to the consultation room (the caller sets called_alert_sent)."""
-    where = "the consultation room"
-    if ticket.doctor is not None:
-        where += f" to see Dr. {ticket.doctor.full_name}"
-    _send_alert(
-        ticket.patient,
-        f"ClinicMQ: queue number {ticket.queue_no:03d} is being called",
-        f"Hi {_alert_name(ticket.patient)}, queue number {ticket.queue_no:03d} is now being called. "
-        f"Please proceed to {where}.",
-    )
+    context = _ticket_email_context(ticket, miss_min=ClinicSetting.load().miss_timeout_min)
+    _send_templated_alert(ticket, f"ClinicMQ: queue number {ticket.queue_no:03d} is being called",
+                          "called_email", context)

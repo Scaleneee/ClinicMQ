@@ -50,7 +50,7 @@ class QueueAlertTests(QueueTestCase):
                 self.walk_in(n, n)
 
         # 1. Every ticket gets its number and how many are ahead, with the patient's name
-        self.assertEqual(self.bodies(5)[0],
+        self.assertEqual(self.bodies(5)[0].splitlines()[0],
                          "Hi P5, your ClinicMQ queue number is 005. There are 4 patients ahead of you. "
                          "We will message you when your turn is near.")
         self.assertIn("There is 1 patient ahead of you.", self.bodies(2)[0])
@@ -64,7 +64,7 @@ class QueueAlertTests(QueueTestCase):
         with self.captureOnCommitCallbacks(execute=True):
             t = q.call_next(called_by=self.nurse, now=at(9, 20))
         # 3. Called, with the doctor on duty
-        self.assertEqual(self.bodies(1)[-1],
+        self.assertEqual(self.bodies(1)[-1].splitlines()[0],
                          "Hi P1, queue number 001 is now being called. "
                          "Please proceed to the consultation room to see Dr. Aisyah Rahman.")
         # The line moved up: P5 now has 3 ahead
@@ -114,6 +114,38 @@ class QueueAlertTests(QueueTestCase):
         # The log keeps the plain text
         self.assertIn("Hi P3, your queue number 003 is coming up soon.",
                       EmailLog.objects.filter(email="p3@x.my", subject=near.subject).get().message)
+
+    def test_issued_alert_is_a_styled_email(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            for n in range(1, 5):
+                self.walk_in(n, n)
+            online = self.take(5, now=at(9, 10))  # online, not checked in yet
+        issued = [m for m in mail.outbox if m.to == ["p5@x.my"]][0]
+        html, mime = issued.alternatives[0]
+        self.assertEqual(mime, "text/html")
+        for part in ("You're in the queue", "Hi P5,", ">005<", "4 patients ahead of you",
+                     "Dr. Aisyah Rahman &middot; Morning session", "QR code on the waiting-room screen",
+                     "View Live Queue", f"/queue/t/{online.public_token}/"):
+            self.assertIn(part, html)
+        self.assertNotIn("<style", html)
+        self.assertIn("Live queue: http", issued.body)
+        # A walk-in is checked in at the counter already: no check-in note
+        walk_in = [m for m in mail.outbox if m.to == ["p1@x.my"]][0]
+        self.assertIn("You're next in line", walk_in.alternatives[0][0])
+        self.assertNotIn("QR code", walk_in.alternatives[0][0])
+
+    def test_called_alert_is_a_styled_email(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            t = self.walk_in(1, 1)
+        with self.captureOnCommitCallbacks(execute=True):
+            q.call_next(called_by=self.nurse, now=at(9, 20))
+        called = [m for m in mail.outbox if "is being called" in m.subject][0]
+        html = called.alternatives[0][0]
+        for part in ("It's your turn", "Hi P1,", "Now calling", ">001<",
+                     "to see Dr. Aisyah Rahman", "within 3 minutes", "marked as missed",
+                     f"/queue/t/{t.public_token}/"):
+            self.assertIn(part, html)
+        self.assertIn("Please come in within 3 minutes", called.body)
 
     def test_walk_in_near_alert_has_no_check_in_note(self):
         with self.captureOnCommitCallbacks(execute=True):

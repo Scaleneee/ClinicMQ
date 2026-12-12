@@ -7,6 +7,7 @@ All staff can view the inventory; only nurses add, edit, restock and dispense; o
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.utils import timezone
 from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.decorators import role_required
@@ -114,10 +115,19 @@ def medicine_edit(request, pk):
 @role_required("NURSE")
 def medicine_restock(request, pk):
     medicine = _active_medicine(pk)
-    form = RestockForm(request.POST or None)
+    expired = medicine.expiry_date <= timezone.localdate()
+    form = RestockForm(request.POST if request.method == "POST" else None)
+    form.fields["confirmed"].label = (
+        "I confirm that I physically removed the expired stock."
+        if expired else "I verified that the incoming stock has the same expiry date."
+    )
+    form.fields["add_quantity"].label = "New Quantity" if expired else "Add Quantity"
     if request.method == "POST" and form.is_valid():
         try:
-            m = ps.restock_medicine(restocked_by=request.user, medicine_id=medicine.pk, **form.cleaned_data)
+            m = ps.restock_medicine(
+                restocked_by=request.user, medicine_id=medicine.pk, expected_expired=expired,
+                **form.cleaned_data,
+            )
         except ValidationError as e:
             _add_service_errors(form, e)
         except PermissionDenied as e:
@@ -126,7 +136,7 @@ def medicine_restock(request, pk):
             messages.success(request, f"{m.name} restocked. Now {m.quantity} {m.unit} in stock.")
             return redirect("pharmacy:medicine_list")
     return render(request, "pharmacy/medicine_restock.html", {
-        "form": form, "medicine": medicine, "badges": ps.stock_badges(medicine),
+        "form": form, "medicine": medicine, "badges": ps.stock_badges(medicine), "expired": expired,
     })
 
 

@@ -1,0 +1,13 @@
+{% autoescape off %}Hi {{ name|default:"there" }}, your ClinicMQ queue number is {{ queue_no }}. {% if ahead == 1 %}There is 1 patient{% else %}There are {{ ahead }} patients{% endif %} ahead of you. We will message you when your turn is near.
+{% if doctor or session %}
+{% if doctor %}Dr. {{ doctor }}{% endif %}{% if doctor and session %} · {% endif %}{% if session %}{{ session }} session{% endif %}{% endif %}
+{% if waiting %}
+When you arrive, check in by scanning the QR code on the waiting-room screen, or ask at the counter.
+{% endif %}
+Live queue: {{ status_url }}
+
+Can't make it? Please cancel your number from My queue or tell the counter, so the next patient can go in.
+
+--
+ClinicMQ · Clinic Management System with Online Queue
+{% endautoescape %}

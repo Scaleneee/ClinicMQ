@@ -6,6 +6,7 @@ Run without touching Supabase:
 
 import datetime as dt
 from decimal import Decimal
+from html import escape
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -95,13 +96,13 @@ class MedicineCrudTests(PharmacyTestCase):
         self.assertIn("already in the inventory", e.exception.message_dict["name"][0])
 
     def test_name_must_start_with_a_letter(self):
-        for bad in ("500mg Paracetamol", "-Panadol", "(Syrup) Bromhexine", "Ä Cream"):
+        for bad in ("-Panadol", "(Syrup) Bromhexine", "Ä Cream"):
             with self.assertRaises(ValidationError) as e:
                 ps.create_medicine(created_by=self.nurse.user, **self.data(name=bad))
             self.assertIn("must start with a letter", e.exception.message_dict["name"][0])
         with self.assertRaises(ValidationError) as e:                       # editing too
             ps.update_medicine(updated_by=self.nurse.user, medicine_id=self.para.pk, **self.data(name="1 Para"))
-        self.assertIn("must start with a letter", e.exception.message_dict["name"][0])
+        self.assertEqual(e.exception.message_dict["name"], ["Medicine name cannot start with a number."])
         ps.create_medicine(created_by=self.nurse.user, **self.data(name="  loratadine 10mg"))  # lower case is fine
 
     def test_edit_keeps_own_name_and_old_expiry(self):
@@ -116,8 +117,8 @@ class MedicineCrudTests(PharmacyTestCase):
 
     def test_restock(self):
         m = ps.restock_medicine(restocked_by=self.nurse.user, medicine_id=self.syrup.pk, add_quantity="20",
-                                expiry_date=NEXT_YEAR)
-        self.assertEqual((m.quantity, m.expiry_date), (25, NEXT_YEAR))
+                                confirmed=True)
+        self.assertEqual((m.quantity, m.expiry_date), (25, self.syrup.expiry_date))
         with self.assertRaises(ValidationError):
             ps.restock_medicine(restocked_by=self.nurse.user, medicine_id=self.syrup.pk, add_quantity=0)
 
@@ -255,9 +256,25 @@ class MedicineFormPageTests(PharmacyTestCase):
         page = self.post("/pharmacy/new/", name="paracetamol 500MG", unit_price="0")
         self.assertContains(page, "is already in the inventory")
         self.assertContains(page, "Unit price must be more than RM 0.")
-        page = self.post("/pharmacy/new/", name="123 Panadol")
-        self.assertContains(page, "Invalid name: it must start with a letter (A-Z)")
-        self.assertFalse(Medicine.objects.filter(name="123 Panadol").exists())
+
+    def test_invalid_fields_show_together_on_add(self):
+        self.client.force_login(self.nurse.user)
+        page = self.post(
+            "/pharmacy/new/", name="123", category="0", unit="0",
+            unit_price="0", quantity=0, reorder_level=-1,
+        )
+        self.assertContains(page, "Please fix the fields marked in red.")
+        self.assertContains(page, 'class="cmq-field has-error"', count=6)
+        for message in (
+            "Medicine name cannot start with a number.",
+            "Enter a category with at least one letter, e.g. Analgesic.",
+            "Enter a unit with at least one letter, e.g. tablets or bottles.",
+            "Unit price must be more than RM 0.",
+            "Quantity in stock must be at least 1 when adding a medicine.",
+            "Reorder level can't be negative.",
+        ):
+            self.assertContains(page, escape(message))
+        self.assertFalse(Medicine.objects.filter(name="123").exists())
 
     def test_doctor_cannot_add(self):
         self.client.force_login(self.doc.user)
@@ -268,13 +285,35 @@ class RestockPageTests(PharmacyTestCase):
     def test_restock_page(self):
         self.client.force_login(self.nurse.user)
         url = f"/pharmacy/{self.syrup.pk}/restock/"
-        self.assertContains(self.client.get(url), "5 bottles")
-        self.assertRedirects(self.client.post(url, {"add_quantity": "30", "expiry_date": ""}), "/pharmacy/")
+        page = self.client.get(url)
+        self.assertContains(page, "5 bottles")
+        self.assertContains(page, "same expiry date")
+        self.assertNotContains(page, 'name="expiry_date"')
+        page = self.client.post(url, {"add_quantity": "30", "expiry_date": NEXT_YEAR.isoformat()})
+        self.assertContains(page, "Only expired medicine can receive a new expiry date.")
+        self.assertContains(page, "Confirm that the incoming stock has the same expiry date.")
+        self.assertRedirects(self.client.post(url, {"add_quantity": "30", "confirmed": "on"}), "/pharmacy/")
+        old_expiry = self.syrup.expiry_date
         self.syrup.refresh_from_db()
-        self.assertEqual(self.syrup.quantity, 35)
+        self.assertEqual((self.syrup.quantity, self.syrup.expiry_date), (35, old_expiry))
+
+    def test_expired_restock_replaces_stock(self):
+        self.client.force_login(self.nurse.user)
+        Medicine.objects.filter(pk=self.syrup.pk).update(expiry_date=TODAY)
+        url = f"/pharmacy/{self.syrup.pk}/restock/"
+        page = self.client.get(url)
+        self.assertContains(page, "New Quantity")
+        self.assertContains(page, 'name="expiry_date"')
+        self.assertContains(page, "I confirm that I physically removed the expired stock.")
         page = self.client.post(url, {"add_quantity": "0", "expiry_date": TODAY.isoformat()})
         self.assertContains(page, "Enter how many to add")
         self.assertContains(page, "Expiry date must be in the future.")
+        self.assertContains(page, "Confirm that you removed the expired stock.")
+        self.assertRedirects(self.client.post(url, {
+            "add_quantity": "12", "expiry_date": NEXT_YEAR.isoformat(), "confirmed": "on",
+        }), "/pharmacy/")
+        self.syrup.refresh_from_db()
+        self.assertEqual((self.syrup.quantity, self.syrup.expiry_date), (12, NEXT_YEAR))
 
 
 class DeletePageTests(PharmacyTestCase):

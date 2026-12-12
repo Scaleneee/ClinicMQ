@@ -138,6 +138,8 @@ def _clean(data, *, medicine=None):
         errors["name"] = "Name is required."
     elif len(name) > 100:
         errors["name"] = "Name must be at most 100 characters."
+    elif name[0].isdigit():
+        errors["name"] = "Medicine name cannot start with a number."
     elif not ("A" <= name[0].upper() <= "Z"):
         errors["name"] = "Invalid name: it must start with a letter (A-Z), e.g. Paracetamol 500mg."
     else:
@@ -150,10 +152,14 @@ def _clean(data, *, medicine=None):
         errors["category"] = "Category is required."
     elif len(category) > 50:
         errors["category"] = "Category must be at most 50 characters."
+    elif medicine is None and not any(char.isalpha() for char in category):
+        errors["category"] = "Enter a category with at least one letter, e.g. Analgesic."
     if not unit:
         errors["unit"] = "Unit is required, e.g. tablets or bottles."
     elif len(unit) > 20:
         errors["unit"] = "Unit must be at most 20 characters."
+    elif medicine is None and not any(char.isalpha() for char in unit):
+        errors["unit"] = "Enter a unit with at least one letter, e.g. tablets or bottles."
 
     try:
         price = Decimal(str(data.get("unit_price"))).quantize(Decimal("0.01"))
@@ -169,6 +175,8 @@ def _clean(data, *, medicine=None):
     quantity = _as_int(data.get("quantity"))
     if quantity is None:
         errors["quantity"] = "Enter the quantity in stock."
+    elif medicine is None and quantity < 1:
+        errors["quantity"] = "Quantity in stock must be at least 1 when adding a medicine."
     elif quantity < 0:
         errors["quantity"] = "Quantity can't be negative."
     elif quantity > MAX_QUANTITY:
@@ -225,28 +233,41 @@ def update_medicine(*, updated_by, medicine_id, **data):
 
 
 @transaction.atomic
-def restock_medicine(*, restocked_by, medicine_id, add_quantity, expiry_date=None):
-    """Add new stock. A new expiry date replaces the old one (needed if the stock has expired)."""
+def restock_medicine(*, restocked_by, medicine_id, add_quantity, expiry_date=None,
+                     confirmed=False, expected_expired=None):
+    """Add matching stock or replace expired stock with a new batch."""
     _nurse_of(restocked_by, "restock medicines")
     medicine = _get_for_update(medicine_id)
     today = timezone.localdate()
+    expired = medicine.expiry_date <= today
+    if expected_expired is not None and expired != expected_expired:
+        raise ValidationError("The stock changed. Reload this page and verify the current stock.")
     errors = {}
     added = _as_int(add_quantity)
     if added is None or added <= 0:
         errors["add_quantity"] = "Enter how many to add (more than 0)."
-    elif medicine.quantity + added > MAX_QUANTITY:
+    elif added + (0 if expired else medicine.quantity) > MAX_QUANTITY:
         errors["add_quantity"] = "That's more stock than the system allows."
-    if expiry_date:
-        if expiry_date <= today:
+    if expired:
+        if expiry_date is None:
+            errors["expiry_date"] = "The current stock has expired. Enter the new stock's expiry date."
+        elif expiry_date <= today:
             errors["expiry_date"] = "Expiry date must be in the future."
-    elif medicine.expiry_date <= today:
-        errors["expiry_date"] = "The current stock has expired. Enter the new stock's expiry date."
+    elif expiry_date is not None:
+        errors["expiry_date"] = "Only expired medicine can receive a new expiry date."
+    if not confirmed:
+        errors["confirmed"] = (
+            "Confirm that you removed the expired stock."
+            if expired else "Confirm that the incoming stock has the same expiry date."
+        )
     if errors:
         raise ValidationError(errors)
 
-    medicine.quantity += added
-    if expiry_date:
+    if expired:
+        medicine.quantity = added
         medicine.expiry_date = expiry_date
+    else:
+        medicine.quantity += added
     medicine.save(update_fields=["quantity", "expiry_date"])
     return medicine
 

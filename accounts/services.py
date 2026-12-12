@@ -94,7 +94,6 @@ def list_staff(*, viewed_by, role=None, query=""):
 
     if role in STAFF_ROLES:
         staff = staff.filter(user__role=role)
-
     query = (query or "").strip()
 
     if query:
@@ -103,8 +102,6 @@ def list_staff(*, viewed_by, role=None, query=""):
             | Q(user__email__icontains=query)
             | Q(user__role__iexact=query)
         )
-
-        # Support searching doctor names with the Dr. or Dr prefix.
         if query.lower().startswith(("dr. ", "dr ")):
             doctor_name = query.split(" ", 1)[1].strip()
 
@@ -113,7 +110,6 @@ def list_staff(*, viewed_by, role=None, query=""):
                     user__role="DOCTOR",
                     full_name__icontains=doctor_name
                 )
-
         staff = staff.filter(search_filter)
 
     return staff.order_by("-user__is_active", "user__role", "full_name")
@@ -131,7 +127,6 @@ def _validate_staff_fields(
     email = (email or "").strip().lower()
     role = (role or "").strip().upper()
     raw_phone = (phone or "").strip()
-
     errors = {}
 
     # Full name validation
@@ -287,6 +282,7 @@ def update_staff(*, updated_by, staff_id, full_name, email, role, phone, special
     errors, data = _validate_staff_fields(full_name=full_name, email=email, role=role, phone=phone,
                                           exclude_user_id=staff.user_id)
 
+    
     if not errors.get("role") and data["role"] != staff.user.role:
         if staff.user.role == User.Role.ADMIN and staff.user.is_active and _active_admin_count() <= 1:
             errors["role"] = "This is the only active admin, so the role can't be changed."
@@ -296,8 +292,28 @@ def update_staff(*, updated_by, staff_id, full_name, email, role, phone, special
             clash = _doctor_clashes(staff)
             if clash:
                 errors["role"] = clash
+
+        # Prevent role changes if the staff member has current or upcoming shifts.
+        if not errors.get("role"):
+            from queueing.services import session_end
+
+            now = timezone.localtime()
+
+            shifts = staff.shifts.filter(
+                shift_date__gte=now.date()
+            )
+
+            for shift in shifts:
+                if session_end(shift.shift_date, shift.session) > now:
+                    errors["role"] = (
+                        "This staff member has current or upcoming shifts. "
+                        "Please reassign or remove these shifts before changing the role."
+                    )
+                    break
+
     if errors:
         raise ValidationError(errors)
+
 
     staff.full_name = data["full_name"]
     staff.phone = data["phone"]

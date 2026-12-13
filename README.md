@@ -48,6 +48,8 @@ Open http://127.0.0.1:8000 in a browser.
 
 Log in with an **email** and password.
 
+Sample accounts for each role are listed in `sample_acc.txt` in this folder.
+
 If there is no admin account yet, create the first one with:
 
 ```

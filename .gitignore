@@ -6,6 +6,4 @@ __pycache__/
 db.sqlite3
 staticfiles/
 media/
-UI.md
-DESC.md
 sample_acc.txt
